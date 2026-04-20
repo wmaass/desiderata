@@ -1,0 +1,2138 @@
+\documentclass[12pt,a4paper]{article}
+
+% Packages
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[english]{babel}
+\usepackage{amsmath, amssymb}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{longtable}
+\usepackage{tabularx}
+\usepackage{array}
+\usepackage{multirow}
+\usepackage{hyperref}
+\usepackage{xcolor}
+% highlight command removed — all \hl{} markers cleaned up
+\usepackage{geometry}
+\usepackage{setspace}
+\usepackage{parskip}
+\usepackage{enumitem}
+\usepackage{caption}
+\usepackage{float}
+\usepackage{natbib}
+\usepackage{times}
+
+\geometry{
+  left=2.5cm,
+  right=2.5cm,
+  top=2.5cm,
+  bottom=2.5cm
+}
+
+\hypersetup{
+  colorlinks=true,
+  linkcolor=blue,
+  citecolor=blue,
+  urlcolor=blue
+}
+
+\setlength{\parskip}{6pt}
+\setlength{\parindent}{0pt}
+
+% Title info
+\title{\textbf{DESIDERATA MODEL ALIGNMENT: CLOSING THE REPRESENTATIONAL GAPS\\
+BETWEEN AI PREDICTIONS AND HUMAN UNDERSTANDING}}
+\author{}
+\date{}
+
+% -------------------------------------------------------------------------
+\begin{document}
+
+\maketitle
+\thispagestyle{empty}
+
+% =========================================================================
+\begin{abstract}
+The vast amount of data available for today's decision makers is often
+supported by artificial intelligence (AI) systems that incorporate
+machine learning models. While AI systems can process large amounts of
+data and identify patterns that lead to accurate predictions, their
+reasoning often remains opaque to domain experts due to a misalignment
+between model outputs and their application domain. These discrepancies
+lead to representational gaps that reflect a lack of understanding by
+humans of a system's output, resulting in barriers to the adoption and
+use of AI. This research develops a \textit{Desiderata Alignment (DA) Method}
+for aligning the outcomes of AI systems with human interpretation. The
+method structures the process from information to knowledge to
+desiderata, focusing on confidence and effectiveness in closing
+representational gaps. It distinguishes global knowledge, which provides
+system-level insights, from detailed knowledge, which supports
+contextual and instance-level interpretations using SHAP-based
+visualizations. These two forms of knowledge support alignment and can
+strengthen user trust, improve transparency, and enhance the
+effectiveness of decision-making. The method is instantiated using a
+publicly available dataset and evaluated through an empirical
+assessment.
+\end{abstract}
+
+\textbf{Keywords:} Desiderata Alignment Method, representational gap, global
+versus detailed knowledge
+
+% =========================================================================
+\section{INTRODUCTION}
+
+AI systems and the underlying machine learning (ML) models on which they
+are trained sometimes function as black boxes, providing answers to
+decision makers without understandable explanations. They often lack a
+mechanism to express the rules learned and used to produce their output,
+which creates a transparency problem and, in turn, a
+\textit{representational gap} between the ML output and the user's understanding
+of it \citep{cronin2007}. Representational gaps can decrease confidence
+in ML models' outcomes, limit their adoption and effectiveness in
+decision-making, and ultimately underutilize their potentially valuable
+insights. For example, in credit lending, a loan officer could receive a
+recommendation from an ML model to deny an application without
+understanding which features contributed most to the decision. The model
+might rely heavily on credit utilization, but without a clear
+explanation, a loan officer could mistakenly assume that the credit
+score was a decisive factor. This mismatch reflects a representational
+gap between the model's internal logic and the user's mental model
+\citep{lindebaum2020}.
+
+Although explainable AI (XAI) techniques, such as LIME
+\citep{ribeiro2016} and SHAP \citep{lundberg2017}, have been developed to
+help users interpret ML model outputs, they are often ineffective
+\citep{ehsan2024}. Many explanation tools produce feature-level
+attributions that quantify the influence of input variables on
+predictions. They are often presented through visualizations
+\citep{hohman2018}, which require technical expertise to interpret
+correctly \citep{bauer2023} and their effectiveness frequently depends on
+the user's domain-specific knowledge \citep{kaur2020}. They rarely
+support the alignment of interpretations at multiple levels of
+abstraction, such as system-wide patterns versus individual cases. As a
+result, users often misinterpret explanations or struggle to translate
+model behavior into meaningful insights \citep{ghassemi2021}.
+
+This problem is pronounced in domains such as healthcare or finance,
+where interpretability is crucial. In the credit lending case, an
+explainable AI (XAI) method (e.g., SHAP) may indicate that a high
+credit utilization ratio significantly contributed to the denial of a
+loan. A loan officer might not understand whether this factor is
+consistently important across applicants or whether its impact interacts
+with other features. In the absence of a structured explanation that
+connects individual level attributions to system-wide patterns, accurate
+SHAP values can fail to bridge the gap between model logic and user
+understanding.
+
+Furthermore, users bring diverse expectations, experiences, and goals to
+their interactions with AI systems. Their ability to form an accurate
+understanding of a system's output depends on technical clarity and how
+well the system's behavior aligns with the user's goals, expectations,
+and understanding of the system, and on how well the user adopts the
+insights provided by the system. In credit lending, a loan officer would
+expect the model to support fairness and consistency in the decisions
+made. A SHAP explanation might highlight high credit utilization as the
+reason for denial, but it does not account for the fact that
+lower-income applicants often carry higher utilization despite making
+consistent payments. The officer might consider the decision unfair,
+which does not align with the officer's desire for fairness in decisions.
+
+Users' interests, goals, expectations, needs, and demands regarding AI
+systems are referred to as stakeholder \textit{desiderata}
+\citep{langer2021}. When specific desiderata (such as confidence or
+effectiveness) are unmet, representational gaps widen, and users
+disengage, resulting in a persistent gap between what models compute and
+users comprehend. Addressing this disconnect requires a method that
+explains AI model behavior in a structured, contextual, and tailored
+manner, at different levels of user knowledge. Although desiderata can
+vary across stakeholders \citep{arrieta2020}, this research focuses on
+users (decision makers) as the primary audience for XAI. We seek to
+address the following questions:
+
+\begin{enumerate}
+  \item \textit{How can we design systems that align with users' desiderata to
+    bridge the representational gap between machine learning based AI
+    systems and decision-makers' understanding?}
+  \item \textit{Can model outputs be visualized in such a way that enables
+    users to understand how a machine learning based AI system works and
+    why it produces certain outcomes?}
+\end{enumerate}
+
+The objective of this research is to propose and develop a method for
+reducing the representational gaps between humans and ML models on
+different knowledge levels. The intent is to increase user desiderata,
+focusing on confidence (in terms of trust and transparency) and
+effectiveness (in terms of performance and efficiency) of ML.
+
+We propose the \textit{Desiderata Alignment (DA) Method} and implement it in a
+prototype for visualizing the decision-making process of an ML model.
+Using a design science research approach, we develop the method to
+bridge or close the representational gaps between ML model outcomes
+(predictions) and a decision-maker's understanding. The method aligns
+high-level abstractions (global knowledge) with granular insights
+(detailed knowledge) to enhance AI model interpretability and user
+confidence. The method is based on analyzing and clustering SHAP values
+to identify patterns and relationships among features and visually
+representing them. Representational gap theory serves as a kernel
+theory. This research makes three main contributions. First, we
+introduce the Desiderata Alignment (DA) Method for reducing
+representational gaps between machine learning models and decision
+makers by aligning explanations with user desiderata of confidence and
+effectiveness. Second, we contribute to explainable AI by designing a
+method that links global and detailed knowledge to enhance
+interpretability. Third, using a design science research approach, we
+instantiate and evaluate the method to demonstrate its utility in
+improving model understanding and supporting decision-making. This
+provides a broadly applicable method for enhancing ML interpretability.
+
+To clarify the scope of our contribution: the DA Method is not a general
+XAI toolkit, nor does it replace existing feature attribution techniques
+such as SHAP or LIME. Rather, it provides a structured, theory-derived
+method for organizing and presenting feature attributions in ways that
+align with user desiderata — specifically confidence and effectiveness —
+to reduce representational gaps. The method is instantiated and evaluated
+in a healthcare cost-prediction context; while the procedural
+specification is designed to be domain-portable, empirical validation in
+other domains remains future work. The method addresses tabular data with
+SHAP-based attributions; its applicability to non-tabular modalities
+(e.g., image or text) where feature attribution has a fundamentally
+different character is not claimed.
+
+% =========================================================================
+\section{PRIOR RESEARCH}
+
+Prior research on understanding and addressing representational gaps is
+based on explainable AI, representational gap theory, and cognitive
+science. The main terms are described in Table~\ref{tab:terms}.
+
+\begin{table}[H]
+\caption{Terms and descriptions}
+\label{tab:terms}
+\footnotesize
+\begin{tabularx}{\textwidth}{>{\bfseries\raggedright\arraybackslash}p{3.2cm}X}
+\toprule
+\textbf{Term} & \textbf{Description} \\
+\midrule
+AI system & An information system that is based on AI algorithms and techniques; used interchangeably with AI agent in this research \\
+\addlinespace
+Machine Learning Model & Model that incorporates artificial intelligence tools and/or algorithms; refers mainly to machine learning in this research \\
+\addlinespace
+Alignment & Alignment (agreement) of concepts occurs when there is a shared understanding \\
+\addlinespace
+ML Model Cockpit & Integrated dashboard that combines global model explainability with local explanation tools that can help users understand ML model outputs \\
+\addlinespace
+Desiderata & Desirable characteristics of an AI system that enable a user to comprehend and use the system's output; reflect a user's expectations, goals, and needs \\
+\addlinespace
+Desiderata alignment (DA) method & Artifact proposed for decreasing the representational gap between human understanding of a domain and ML models' output \\
+\addlinespace
+Desired state & Confidence, trust, transparency, and interpretation of ML model output. AI system adoption as a result of closing the representational gap \\
+\addlinespace
+Divergence table & Supports efficient comparison and feature prioritization, consistent with cognitive science research on information visualization and cognitive load \citep{sweller1988, tversky2002} \\
+\addlinespace
+Explainable AI (XAI) & Explanation methods to comprehend the outputs of ML models \\
+\addlinespace
+Feature & Attribute or characteristic of data in ML models that aim to identify patterns \\
+\addlinespace
+Feature attribution & Identify and quantify how a feature influences a ML model's prediction (e.g., \citealt{lundberg2017, ribeiro2016}) \\
+\addlinespace
+Feature attribution models & Models that are sums over weighted input values \citep{lundberg2017} \\
+\addlinespace
+Firework plot & Diagram to illustrate the relative strength and consistency of feature attributions; reveals which features consistently influence predictions or behave erratically or add noise \\
+\addlinespace
+Global knowledge & Overall understanding of how the model behaves across the entire dataset \\
+\addlinespace
+Detailed knowledge & Explanation of single prediction. Why ML model made prediction based on input features \\
+\addlinespace
+Mental model & Human understanding based on cognitive processes (thinking, understanding, beliefs) \\
+\addlinespace
+Output characteristics & Desirable output from ML models includes transparency, effectiveness, understandability \\
+\addlinespace
+Representational gap & Divergence between human understanding of a domain and ML outputs; gap limits human's capacity to understand ML model outputs \citep{cronin2019} \\
+\addlinespace
+Representational gap process & Iterative process, defined in this research among decreasing representation gaps based on information, knowledge (acquisition), and desiderata \\
+\addlinespace
+SHAP values & Shapley Additive exPlanations quantify how each feature of ML prediction model contributes to the output of that model \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\subsection{Human Reasoning and Need for Explainable AI}
+
+To understand AI systems, developers and users rely on explanations,
+ranging from analyzing rules in early expert systems to modern XAI
+techniques that identify which factors drive each decision. For ML
+models, this can cause humans to continuously revise their assessments
+of the output because they use their pre-existing knowledge to interpret
+the information they receive \citep{arrieta2020}. When users cannot
+identify a clear rationale that reflects domain knowledge, they could
+conclude that the AI system is drawing on a knowledge base that differs
+from their own, reducing the perceived relevance and trustworthiness of
+the recommendations \citep{liao2021}.
+
+\subsection{Representational Gap Theory}
+
+Representational gap theory addresses conflicts over the meaning and
+value of information exchanged between humans and investigates
+mechanisms for reconciliation \citep{cronin2007}, making it an
+appropriate kernel theory for analyzing differences in understanding
+between humans and AI ML models. Both the mental models of humans and
+the black box nature of complex ML models are inaccessible, which causes
+\textit{representational gaps} that limit the agents' capacities to understand
+or appreciate the information provided by each other. Agents performing
+best when they align their representations \citep{cronin2019}. Figure~1
+shows this view of communication.
+
+\begin{figure}[H]
+  \centering
+  % \includegraphics[width=0.65\textwidth]{figures/image1}
+  \fbox{\parbox{0.65\textwidth}{\centering [Figure 1: Representational gap between human and AI]}}
+  \caption{Representational gap between human and AI}
+  \label{fig:repgap}
+\end{figure}
+
+Humans and ML models differ in how they acquire, use, and exchange
+knowledge. Human thinking processes are strongly connected to natural
+languages; ML model's processing is purely based on statistical data
+processing. Representational gap theory proposes how to align underlying
+assumptions, based on cognitive integration activities (enrichment,
+expansion, and reconciliation). Table~\ref{tab:cogint} shows how these
+activities \citep{cronin2019} are applied to this research to align AI
+systems and humans.
+
+\begin{table}[H]
+\caption{Cognitive integration activities for bridging representational gaps}
+\label{tab:cogint}
+\footnotesize
+\begin{tabularx}{\textwidth}{>{\bfseries\raggedright\arraybackslash}p{2cm} >{\raggedright\arraybackslash}p{3cm} >{\raggedright\arraybackslash}X >{\raggedright\arraybackslash}X}
+\toprule
+\textbf{Activity} & \textbf{Conflict} & \textbf{Description and example} & \textbf{Application to alignment of AI systems and humans} \\
+\midrule
+Enrichment &
+  Sending agent (AI system or human) makes assumptions, the receiving agent is incapable of understanding because it lacks background knowledge &
+  Sending agent must help receiving agent expand their knowledge base so receiving agent can approximate the sender's perspective &
+  \begin{minipage}[t]{\linewidth}
+  \begin{itemize}[leftmargin=*,noitemsep,topsep=0pt]
+    \item Add new concepts to agent (ML model) if sending agent is AI
+    \item Concepts should relate to domain
+  \end{itemize}
+  \end{minipage} \\
+\addlinespace
+Expansion &
+  Agents have expert knowledge that seemingly does not have meaning for others &
+  \begin{minipage}[t]{\linewidth}
+  \begin{itemize}[leftmargin=*,noitemsep,topsep=0pt]
+    \item Agents need to explore new kinds of knowledge that can bridge their perspectives
+    \item Exploratory; resembles blind search processes common to invention and discovery
+  \end{itemize}
+  \end{minipage} &
+  \begin{minipage}[t]{\linewidth}
+  \begin{itemize}[leftmargin=*,noitemsep,topsep=0pt]
+    \item Expand concepts as needed to identify commonalities
+  \end{itemize}
+  \end{minipage} \\
+\addlinespace
+Reconciliation &
+  \begin{minipage}[t]{\linewidth}
+  \begin{itemize}[leftmargin=*,noitemsep,topsep=0pt]
+    \item Agents make conflicting assumptions about same information
+    \item Occurs when agent's knowledge leads them to make value judgements
+  \end{itemize}
+  \end{minipage} &
+  \begin{minipage}[t]{\linewidth}
+  \begin{itemize}[leftmargin=*,noitemsep,topsep=0pt]
+    \item Requires \textit{reconciliation} of underlying knowledge to align assumptions
+    \item Difficult because perspectives emerge from humans as right way (judgment) to understand a situation
+  \end{itemize}
+  \end{minipage} &
+  \begin{minipage}[t]{\linewidth}
+  \begin{itemize}[leftmargin=*,noitemsep,topsep=0pt]
+    \item Reduce representational gap
+  \end{itemize}
+  \end{minipage} \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\subsection{Desiderata and Explainable AI}
+
+Explanations and feedback about how an AI system works, enable users to
+gain knowledge and form accurate mental models of a system's behavior.
+When engaging with an AI system, user understanding is shaped by their
+desiderata (expectations, goals, needs). These include
+preferences for transparency (how the model works), interpretability
+(human-comprehensible outputs), usability, contextual relevance, and
+fairness. Desiderata help users evaluate whether the system's
+explanation contributes to their understanding. A well-designed
+explanation aligns with a user's desiderata by providing an appropriate
+level of detail, rationale, or format, structuring knowledge acquisition
+in a meaningful and actionable way. When explanations meet these needs
+(e.g., by improving transparency), the user's understanding becomes more
+accurate and complete.
+
+Representational gaps between a user's mental model and the actual
+behavior of an AI system represent a \textit{divergence} in understanding: the
+user believes the system works one way, but it functions differently in
+practice. When this perceived gap widens, users cannot align the
+system's behavior with expectations, indicating key desiderata have not
+been satisfied. Such cognitive misalignment leads users to be uncertain
+about the ML model reasoning or intent \citep{liao2021}, undermining
+trust. Conversely, when explanations successfully address user needs,
+the representational gap narrows, cognitive alignment is achieved, and
+the user's mental model reflects the system's logic.
+
+A widening representational gap diminishes trust and triggers
+information-seeking behavior (Figure~\ref{fig:repgap}), since people
+naturally seek explanations when confronted with uncertainty, surprise,
+or misalignment \citep{liao2021}. Users usually focus their inquiry on
+areas where their desiderata are unfulfilled \citep{abdul2018} (e.g., if
+AI system's logic is opaque, users will seek transparency). If
+explanations fail to reduce uncertainty or are disconnected from the
+user's goals, the representational gap persists, potentially leading to
+rejection or misuse of the AI system. Table~\ref{tab:desiderata}
+summarizes desiderata. Although users might experience all categories,
+we focus on those important for machine learning: confidence (trust and
+transparency) and effectiveness and efficiency of performance.
+
+\begin{table}[H]
+\caption{Desiderata categories related to XAI (adapted from \citealt{langer2021})}
+\label{tab:desiderata}
+\begin{tabularx}{\textwidth}{lX}
+\toprule
+\textbf{Categories} & \textbf{Desiderata} \\
+\midrule
+Ethics and Responsibility & Accountability (R), Fairness (A, R), Informed Consent (A, R), Legal Compliance (P), Morality/Ethics (A, R), Privacy (U), Responsibility (R) \\
+\addlinespace
+Trust and Transparency & \textbf{Confidence} (U), Trust (U, P), Trustworthiness (R), Transparency (R) \\
+\addlinespace
+Performance and Efficiency & Accuracy (D), Efficiency (D, U), \textbf{Effectiveness} (D, U), Performance (D), Usability (U), Usefulness (U) \\
+\addlinespace
+Safety and Reliability & Robustness (D), Safety (U), Verification (D), Security (A) \\
+\addlinespace
+Adaptability and Control & Autonomy (U), Controllability (U), Debuggability (D), Transferability (D) \\
+\addlinespace
+User Experience \& Satisfaction & Acceptance (D, R), Education (U), Satisfaction (U) \\
+\addlinespace
+Innovation and Science & Science (U) \\
+\bottomrule
+\end{tabularx}
+\end{table}
+\noindent\textit{*Legend: U (user), D (desiderata), R (representation), A (all)}
+
+Both confidence and effectiveness are prerequisites for insights and
+knowledge acquisition. Users align the knowledge provided by an ML model
+with their expectations and verify its accuracy. This requires
+understanding: how the ML model generates its output; data used for
+training; and information about the provider of the ML model. Confidence
+increases when the outcomes of these assessments are positive.
+Effectiveness depends on the insights or knowledge from the ML model,
+and is evaluated on how actionable, relevant, and applicable it is.
+
+\textbf{Justification for desiderata selection.} Of the seven
+desiderata categories in Table~\ref{tab:desiderata}, we focus on
+confidence (trust and transparency) and effectiveness (performance and
+efficiency) for three reasons. First, these two desiderata are most
+proximate to the adoption and use behaviors that representational gap
+theory predicts: when users cannot align a system's behavior with their
+expectations, they lose confidence and perceive the system as
+ineffective, leading to disengagement \citep{cronin2019}. Reducing the
+representational gap therefore most directly affects confidence and
+effectiveness. Second, empirical research on XAI user studies
+consistently identifies trust/transparency and task performance as the
+dominant outcome variables. \citet{kaur2020} show that data scientists'
+trust in model explanations depends on whether attributions match their
+prior expectations, and \citet{liao2021} identify transparency and
+actionability as the most frequently cited user needs in human-centered
+XAI. Third, confidence and effectiveness are prerequisites for the
+remaining desiderata: users who do not trust or cannot effectively use a
+system are unlikely to evaluate it on dimensions such as fairness,
+accountability, or safety. We acknowledge that these other desiderata —
+particularly fairness and accountability — are equally important in
+healthcare and other high-stakes domains, and we defer their
+investigation to future work. This deferral is not a claim of lesser
+importance but reflects a deliberate scoping decision to enable rigorous
+treatment of the two desiderata most directly linked to representational
+gap closure.
+
+\subsection{Global versus Detailed Knowledge}
+
+Global knowledge provides abstractions that enable users to gain an
+overview of an ML model. It enables decision-makers to understand system
+behaviors by abstracting individual cases into broader patterns, based
+on cognitive science and psychology \citep{kahneman2011,normanDA1988}.
+Global knowledge is often conceptualized as mental models or frameworks
+that guide perception and interpretation. Humans naturally extract
+global patterns from detailed information.
+
+The interplay between global and detailed knowledge \citep{kahneman2011}
+describes how conflicting information between general expectations and
+specific observations can lead to uncertainty and the need for
+explanation. Users rely on cues and spatial structure to extract meaning
+from visualizations, minimizing cognitive load \citep{normanGR1988}. Schema
+theory shows that individuals interpret new information by integrating
+it into existing mental models. Misalignment increases the effort needed
+for understanding \citep{kahneman2011}. From signal detection theory
+\citep{green1966}, interpretation is the process of distinguishing
+meaningful information from background noise. These theories establish
+global versus detailed knowledge as foundations for the Desiderata
+Alignment Method.
+
+For a large volume of individual cases, decision-makers rely on samples
+for inner consistency (how coherently a case's details align) and global
+consistency (how well a case reflects the broader patterns established
+by global knowledge). When there is a misalignment, representational
+gaps arise, casting doubts on the ML model's output. Detailed knowledge
+focuses on the nuances of individual cases. This duality of knowledge is
+critical for understanding ML models. Aligning them is necessary to
+overcome representational gaps. Table~\ref{tab:globaldetailed} compares
+global vs.\ detailed knowledge.
+
+\begin{table}[H]
+\caption{Global Knowledge vs.\ Detailed Knowledge}
+\label{tab:globaldetailed}
+\small
+\begin{tabularx}{\textwidth}{lXXl}
+\toprule
+\textbf{Aspect} & \textbf{Global Knowledge (Conceptual Model)} & \textbf{Detailed Knowledge (Features)} & \textbf{Related work} \\
+\midrule
+Representation & High-level abstractions or frameworks. & Specific, actionable functionalities or procedures. & \citep{normanGR1988} \\
+\addlinespace
+Purpose & Enables holistic understanding, planning, reasoning, and flexible adaptation. & Supports precision in performing specific tasks and executing operations. & \citep{vessey1991} \\
+\addlinespace
+Example in navigation & A mental map of a city showing relationships between neighborhoods. & Step-by-step directions using landmarks (e.g., ``Turn right at bakery.''). & \citep{siegel1975} \\
+\addlinespace
+Example in IS & Data flow diagrams show system-wide information movement. & Using a function like a JOIN clause in SQL to combine tables. & \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\subsection{Foundation for Feature Attribution}
+
+Feature attribution models are used to quantify the contribution of
+individual input features to the output (prediction) of a model
+\citep{arrieta2020}. This helps to identify why an ML model makes a
+certain prediction by breaking down the prediction into additive
+contributions from each feature. An example is SHAP (Shapley Additive
+Explanations), a model-independent technique for attributing a model's
+prediction to individual input features \citep{lundberg2017}. SHAP
+values are based on game theory and quantify the marginal contribution
+of each feature across all possible combinations of input variables.
+They are additive, locally accurate, theoretically consistent, and
+provide global and local interpretability. However, their effectiveness
+depends on the interpretability of the visualizations used to convey it.
+SHAP visualizations can be complex and cognitively demanding
+\citep{cunha2024, mohar2020}. The interpretive burden placed on users
+suggests visualization alone may not always bridge the gap between
+feature attribution values and understanding \citep{bilodeau2024}. The
+distinction between global and detailed knowledge is needed to align
+SHAP visualizations with interpretations \citep{kaur2020, lundberg2017}.
+
+\subsection{Theoretical Foundations: From Theory to Design Propositions}
+
+The DA Method draws on several cognitive and perceptual theories. To
+ensure each theory does substantive work in the design rather than
+serving as post hoc decoration, Table~\ref{tab:designprops} maps each
+theory to a specific design proposition, the DA tool it motivates, and
+the design alternative it rules out. Only theories that yield a
+falsifiable design choice are retained.
+
+\begin{table}[H]
+\caption{Design propositions derived from theoretical foundations}
+\label{tab:designprops}
+\footnotesize
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{2.2cm} >{\raggedright\arraybackslash}X >{\raggedright\arraybackslash}p{2.2cm} >{\raggedright\arraybackslash}p{3cm}}
+\toprule
+\textbf{Theory} & \textbf{Design Proposition} & \textbf{DA Tool} & \textbf{Alternative Ruled Out} \\
+\midrule
+Signal Detection Theory \citep{green1966}
+  & Users need a noise/signal threshold to avoid cognitive overload from raw SHAP magnitudes; features should be classified by signal strength
+  & Firework plot; divergence thresholds
+  & Raw SHAP bar chart with no threshold classification \\
+\addlinespace
+Gestalt Theory \citep{kohler1947}
+  & Global pattern recognition precedes feature-level analysis; a holistic summary must be presented before drill-down into individual features
+  & Firework plot shown before divergence table
+  & Feature-by-feature enumeration without visual summary \\
+\addlinespace
+Schema Theory \citep{bartlett1995}
+  & SHAP values are interpreted via existing domain schemas; ground truth anchoring activates the correct schema and enables validation
+  & Radar plot with ground truth overlay
+  & Radar plot alone without empirical anchor \\
+\addlinespace
+Bayesian Cognition \citep{griffiths2006}
+  & Attribution distributions update prior beliefs; showing the full distribution supports Bayesian updating better than a point estimate
+  & Density plots showing full SHAP distributions
+  & Mean SHAP bar chart \\
+\addlinespace
+Cognitive Load Theory \citep{sweller1988}
+  & Log-normalization compresses extreme values to reduce extraneous cognitive load while preserving relative differences
+  & $\kappa$ transformation in firework plots
+  & Untransformed SHAP values with wide numeric ranges \\
+\addlinespace
+Feature Integration Theory \citep{treisman1980}
+  & Users integrate multiple feature cues in parallel; visualizations should support simultaneous comparison of all features
+  & Firework plot with all features on a single axis; divergence table
+  & Sequential single-feature displays \\
+\addlinespace
+Cognitive Fit Theory \citep{vessey1991}
+  & The representation format must match the task: spatial displays for comparison tasks, tabular displays for lookup tasks
+  & Firework plots for pattern comparison; divergence tables for feature lookup
+  & Single-format presentation for all task types \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+Each design choice in the DA Method is traceable to at least one
+theoretical foundation. This mapping ensures that the method is
+theory-derived rather than merely theory-cited, and provides a basis for
+evaluating whether alternative visualization designs would be equally
+effective.
+
+% =========================================================================
+\section{METHODOLOGY}
+
+Figure~2 shows our approach to creating and assessing the
+\textit{Desiderata Alignment (DA) Method.} Recognizing the representational
+gap, we apply several theories and AI methods to create an artifact
+using a design science research approach. Evaluation involves artifact
+instantiation and an empirical assessment, noting that a method is one
+of the rarer types of artifacts in design science.
+
+\begin{figure}[H]
+  \centering
+  % \includegraphics[width=\textwidth]{figures/image2}
+  \fbox{\parbox{\textwidth}{\centering [Figure 2: Overview of research approach]}}
+  \caption{Overview of research approach}
+  \label{fig:overview}
+\end{figure}
+
+Table~\ref{tab:dsr} summarizes our design science research approach to
+artifact creation of the DA method.
+
+\begin{table}[H]
+\caption{Design science: Desiderata Alignment Method artifact* }
+\label{tab:dsr}
+\footnotesize
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{2.8cm} >{\raggedright\arraybackslash}X}
+\toprule
+\textbf{Design science task} & \textbf{Application to Desiderata Alignment Method} \\
+\midrule
+Problem formulation & Lack of understanding by human decision makers of output from a ML model leads to representational gap. Challenge to close representational gap between AI and humans. \\
+\addlinespace
+Meta-problem identification & ML models provide limited support for aligning their internal decision logic (expressed via feature contributions) with human expectations, domain knowledge, or goals (desiderata), such as confidence in decisions or perceived effectiveness. \\
+\addlinespace
+Theorize design & Representational-gap theory \citep{cronin2007} serves as a kernel theory; the design aligns users' mental models with SHAP-based feature attributions through an ML Model cockpit that connects global (system-level) and detailed (instance-level) knowledge, narrowing the gap between human reasoning and ML model outputs. \\
+\addlinespace
+Design artifact & Design Desiderata Alignment Method for feature alignment. Focus on confidence and effectiveness, leading to trust, shared understanding. \\
+\addlinespace
+Make artifact & Artifact utilizes an interactive ML Model Cockpit, visualizing both global and detailed feature attributions to support user interpretation and exploration of model behavior, aligned with confidence and effectiveness desiderata. \\
+\addlinespace
+Evaluate artifact & Artifact instantiation \citep{larsen2025}; applied to targeted environment \citep{venable2016}, practical application to (public) dataset (NY State USA hospital data); focus group assessment. \\
+\bottomrule
+\end{tabularx}
+\end{table}
+\noindent\textit{* Adapted from \citet{peffers2007}}
+
+Representational gap theory is appropriate because it addresses
+situations where humans and ML models operate with differing knowledge
+bases. For black box ML models, misalignments are only apparent at the
+instance level. The DA method is intended to build trust in model
+outputs and ensures consistency with a decision maker's understanding.
+The desiderata are influenced by the amount of knowledge a user gains
+from interacting with an AI system. More knowledge about some parts of a
+system does not compensate for the lack of knowledge in parts that
+impact desiderata. For example, knowledge gained about the technology
+used will not compensate for missing knowledge about training data,
+because trust and understanding are influenced by data provenance,
+quality, and representativeness \citep{mitchell2019}. Fulfilling user
+desiderata helps reduce the representational gap \citep{langer2021}.
+When users perceive a gap, they become more aware of their unmet
+desiderata and search for relevant information. If the system fails to
+provide adequate support, these needs remain unfulfilled, furthering
+increases the perceived gap. Figure~\ref{fig:daprocess} illustrates this
+process.
+
+\begin{figure}[H]
+  \centering
+  % \includegraphics[width=\textwidth]{figures/image3}
+  \fbox{\parbox{\textwidth}{\centering [Figure 3: Desiderata Representational Gap Process]}}
+  \caption{Desiderata Representational Gap Process}
+  \label{fig:daprocess}
+\end{figure}
+
+ML models extract signals from data that is turned into information.
+Information that supports the user's needs is turned into knowledge.
+Desiderata, such as confidence and effectiveness, serve as a lens
+through which users evaluate knowledge against their prior knowledge and
+experience. Each desiderata provides an implicit or explicit measurement
+of the representational gap.
+
+% =========================================================================
+\section{DESIDERATA ALIGNMENT METHOD}
+
+The Desiderata Alignment Method is developed to reduce the
+representational gap, mediated by desiderata. The need for understanding
+AI systems is driven by interest, goals, expectations, needs, and
+demands, which are the stakeholders' \textit{desiderata} \citep{langer2021}.
+Desiderata support the alignment of an AI system's behavior with a
+user's mental model of it. The method is grounded on research on visual
+cognition, schema theory, signal detection, representational gap theory,
+and desiderata. It operationalizes interpretability at various knowledge
+levels through a sequence of analytical tools. It closes representation
+gaps by addressing two representative desiderata: confidence, as related
+to trust and transparency; and effectiveness, pertaining to usability
+and relevance in decision-making.
+
+\subsection{Overview of method}
+
+Figure~\ref{fig:damethod} presents the DA Method. It differentiates two
+forms of knowledge for understanding AI systems: global knowledge, which
+provides a high-level abstraction of model behavior, and detailed
+knowledge, which focuses on individual-level predictions and case
+analysis. There are two distinct, yet converging, pathways: one for
+global knowledge (via fireworks plots, divergence tables, and SHAP
+density comparisons) and the other for detailed knowledge (via SHAP
+radar plots and ground truth validation, and specific feature-level
+attribution analysis, shown in density plots). These paths collectively
+support the closure of representational gaps as moderated through
+confidence and effectiveness desiderata. The method can be extended to
+other desiderata (Table~\ref{tab:desiderata}).
+
+\begin{figure}[H]
+  \centering
+  % \includegraphics[width=0.92\textwidth]{figures/image4}
+  \fbox{\parbox{0.92\textwidth}{\centering [Figure 4: Desiderata Alignment Method]}}
+  \caption{Desiderata Alignment Method}
+  \label{fig:damethod}
+\end{figure}
+
+\subsubsection{Procedural Specification}
+
+To ensure reproducibility, the DA Method is specified as a sequence of
+steps with explicit decision rules. A practitioner applying the method
+in a new domain should follow this procedure:
+
+\begin{enumerate}[leftmargin=*]
+  \item \textbf{Train ML model and compute SHAP values.} Train a
+    supervised ML model on the target dataset and compute SHAP values
+    for all prediction instances using an appropriate explainer
+    (e.g., TreeExplainer for gradient boosting models).
+
+  \item \textbf{Apply log-normalization.} Transform raw SHAP values
+    using the $\kappa$ normalization (Eq.~2) to produce
+    scale-independent, cognitively interpretable attribution values.
+
+  \item \textbf{Set threshold hyperparameters.} Define vertical
+    thresholds $\tau^+$ and $\tau^-$ and horizontal threshold $\xi$
+    through domain expert consultation
+    (see Section~\ref{sec:hyperparameters} for calibration guidance).
+
+  \item \textbf{Generate firework plot.} Visualize $\kappa$-transformed
+    values for all features. Identify feature clusters: strong signal
+    (divergence $\leq 0.75$), moderate signal ($0.75 < D \leq 1.25$),
+    and weak/noisy signal ($D > 1.25$).
+
+  \item \textbf{Generate divergence table.} Compute $D_j^+$ and
+    $D_j^-$ for each feature and classify signal strength. Compare
+    classifications against domain knowledge to assess whether the
+    model's feature reliance aligns with known predictors.
+
+  \item \textbf{Generate density plots.} For features of interest,
+    produce SHAP density plots comparing (a)~global distributions
+    across all instances and (b)~subgroup-specific distributions
+    (e.g., one organization versus all others).
+
+  \item \textbf{Generate radar plots with ground truth.} For
+    individual cases requiring detailed analysis, produce radar plots
+    overlaid with ground truth data to enable schema-based validation
+    of the model's reasoning.
+
+  \item \textbf{Assess representational gap closure.} Evaluate
+    whether the visualizations satisfy the confidence and effectiveness
+    desiderata by applying the following decision criteria:
+    \begin{itemize}[noitemsep]
+      \item \textit{Confidence criterion:} Strong-signal features in
+        the divergence table align with established domain predictors,
+        and weak-signal features correspond to known non-predictors.
+      \item \textit{Effectiveness criterion:} Users can correctly
+        identify the top-3 contributing features for individual
+        predictions using radar plots, and density plot comparisons
+        reveal interpretable subgroup differences consistent with
+        domain knowledge.
+    \end{itemize}
+    If residual gaps remain (e.g., moderate-signal features that
+    domain experts cannot interpret), iterate by adjusting thresholds
+    or examining additional density plot comparisons.
+\end{enumerate}
+
+The DA Method addresses two general questions: 1)~Which analytical
+information supports the derivation of global and detailed knowledge for
+ML models? 2)~Does global and detailed knowledge support close users'
+representational gaps? Black box ML models lack information about their
+predictive or causal behaviors. Therefore, XAI research uses
+interpretable models such as abstractions that approximate the behavior
+of complex ML models, balancing alignment and interpretability. We use
+SHAP modeling. SHAP models compute non-linear, model-aware
+transformations of input features into marginal contributions. These
+values represent the average contribution of each feature to the model's
+prediction, accounting for all possible interactions and combinations of
+features
+\begin{equation}
+  \Phi(f,x,D) = \bigl(\phi_{1}(x),\ldots,\phi_{n}(x)\bigr) \in \mathbb{R}^{n}.
+\end{equation}
+
+SHAP values transform feature values so their influence on the
+prediction becomes directly quantifiable and comparable. The
+transformation is intended to express feature contributions in terms
+that are interpretable and aligned with the domain. Shapley value-based
+explanations are used to decide whether a model's behavior is
+acceptable. However, converting SHAP values into statements about an ML
+model's behavior is not standardized, so developers rely on their mental
+model of what the values \citep{kaur2020, kumar2020}, reducing the
+users' ability to identify ML model mistakes. The DA method addresses
+the gap between the abstract representations from SHAP values and the
+user's mental models by using desiderata to acquire knowledge about
+machine learning models.
+
+\subsection{Global Knowledge}
+
+Global knowledge enables users to understand how the model behaves
+across the entire dataset. It provides abstractions for identifying
+reliable signals and feature behaviors. Analysis tools operationalize
+SHAP values into desiderata-driven representations and visualizations,
+enabling a user to derive global knowledge about the behavior of machine
+learning models.
+
+\subsubsection{Firework Plots}
+
+Aggregated visualizations of SHAP values, such as summary plots, show
+global feature importance as well as variations in local contributions.
+The interpretation of summary plots is limited by the density of
+overlapping points and the lack of contextual information. Additional
+tools or domain expertise is needed to translate observed patterns into
+global knowledge. Firework plots address several limitations of SHAP
+summary plots by introducing a log-normalized transformation of SHAP
+values that emphasizes deviations from a feature's average contribution
+and enables comparison of how surprising or deviant a feature's
+contribution is, regardless of its absolute SHAP magnitude
+\citep{poncebobadilla2024}. The log transformation emphasizes
+multiplicative differences, rather than absolute differences and, thus,
+supports interpretation of orders of magnitude, closer to how humans
+perceive proportionate differences \citep{normanDA1988}. By highlighting
+features that consistently deviate from their average influence,
+fireworks plots provide a way to assess signal strength, making them
+particularly useful for gaining global knowledge and recognizing
+influential patterns in the data.
+
+The construction of firework plots begins with computing SHAP values for
+each prediction instance and culminating in a dynamic, high-dimensional
+visualization that captures the Gestalt of model explainability
+\citep{kohler1947}. Cognitive theories emphasize that Gestalt
+visualization supports intuitive pattern recognition and enhances
+understanding through holistic interpretations, rather than isolated
+feature analysis \citep{normanDA1988}. To enhance interpretability,
+firework plots employ a normalization transformation defined as:
+\begin{equation}
+  \kappa_{j} = \log_{2}\frac{\widetilde{\phi}_{j}}{\operatorname{mean}(\widetilde{\phi}_{j})}
+\end{equation}
+This normalized log-scaled contribution $\kappa_{i}$ facilitates
+comparisons across diverse features with substantially different value
+ranges. Using a base-2 logarithmic scaling ensures extreme attribution
+values are compressed, reducing the cognitive load and preventing overly
+influential features from overshadowing subtler signals, thus preserving
+relative differences critical in decision-making \citep{tversky2002}.
+
+Firework plots provide insights by explicitly visualizing the strength
+and consistency of feature contributions to model predictions. They use
+vertical ($\eta^+$, $\eta^-$) and horizontal ($\xi$) threshold lines to
+distinguish strong from weak feature signals. A divergence value of 1.0
+means the feature's impact aligns precisely with these thresholds,
+indicating moderate, but not dominant influence. Divergence values below
+1.0 indicate strong, consistent feature impacts concentrated within
+thresholds. Conversely, divergence values significantly above 1.0
+indicate highly variable or inconsistent feature influence
+\citep{doshivelez2017, lipton2018}. The definitions of divergence at
+threshold points $\tau^+$ and $\tau^-$ relative to horizontal threshold
+$\xi$ are:
+\begin{equation}
+  D_{j}^{+} = \frac{\kappa_{j}(\tau^{+})}{\xi}
+  \qquad\text{and}\qquad
+  D_{j}^{-} = \frac{\kappa_{j}(\tau^{-})}{\xi}.
+\end{equation}
+This quantitative measure, visualized in Figure~\ref{fig:firework},
+enables decision-makers to efficiently interpret whether specific
+features provide a stable, interpretable signal or are primarily noise.
+Such assessments build user confidence in the model and help close the
+representational gap.
+
+\begin{figure}[H]
+  \centering
+  % \includegraphics[width=0.5\textwidth]{figures/image5}
+  \fbox{\parbox{0.5\textwidth}{\centering [Figure 5: Firework plot ($\kappa$ log-normalized SHAP)]}}
+  \caption{Firework plot. $\kappa$: log-normalized SHAP.}
+  \label{fig:firework}
+\end{figure}
+
+This graph reinforces that $\kappa$ enables a threshold assessment of
+feature signal strength. It converts raw attribution values into a
+cognitively meaningful scale on which unusually strong contributions
+stand out. This enables clearer understanding of model behavior across
+instances and supports more accurate mental models.
+
+\subsubsection{Divergence Tables}
+
+Divergence tables complement fireworks charts by providing an additive,
+quantitative summary of attribution variability. They categorize
+features into strong, moderate or weak signals based on divergence
+thresholds and translate complex visual patterns into interpretable
+metrics. This facilitates efficient comparison and prioritization of
+features, consistent with cognitive science principles of information
+visualization and cognitive load management. Each feature has positive
+($D_{j}^{+}$) and negative ($D_{j}^{-}$) divergence values, as well as
+the number of local maxima (``peaks'') in the feature's SHAP value
+distribution. Features with divergence values greater than 1 (cutting
+thresholds $\tau^+$ or $\tau^-$ above $\xi$) carry weak or noisy
+signals, potentially decreasing model reliability or interpretability
+\citep{lundberg2017}. Features with divergence values less than 1 carry
+substantial predictive signals, reinforcing their significance and
+reliability for accurate and meaningful predictions.
+
+The thresholds ($\tau^+$, $\tau^-$ and $\xi$) used in firework plots
+are hyperparameters whose settings depend on the domain and should be
+selected based on expert knowledge \citep{giere2004}. By providing a
+quantitative summary of feature behaviors, divergence tables help reduce
+representational gaps. When divergence values align with known factors,
+decision-makers are more likely to trust and act upon model outputs.
+Thus, the divergence table contributes to global knowledge by
+summarizing attribution variability, which helps users understand which
+features the model relies upon contributing to confidence,
+transparency, and feature prioritization.
+
+\subsubsection{Hyperparameter Calibration Guidance}
+\label{sec:hyperparameters}
+
+The thresholds $\tau^+$, $\tau^-$, and $\xi$ are domain-dependent
+hyperparameters that control the sensitivity of signal classification in
+firework plots and divergence tables. The following guidance supports
+practitioners in setting these values for new domains.
+
+\textbf{Default settings.} In the healthcare instantiation, we set
+$\tau^+ = 0.90$ and $\tau^- = -0.90$ (symmetric around zero on the
+$\kappa$ scale) and $\xi$ at the 75th percentile of the $\kappa$
+distribution across all features. These defaults produced signal
+classifications consistent with domain expert assessments of feature
+importance.
+
+\textbf{Calibration procedure.} For a new domain, we recommend the
+following steps: (1)~Identify 2--3 features that domain experts agree
+are strong predictors and 2--3 that are known to be weak or irrelevant.
+(2)~Set $\xi$ at the median $\kappa$ divergence value of the strongest
+known predictor. (3)~Adjust $\tau^+$ and $\tau^-$ so that known strong
+predictors fall below the divergence threshold of 1.0 and known weak
+features fall above it. (4)~Verify the classification against expert
+judgment and iterate if necessary.
+
+\textbf{Sensitivity.} Loosening thresholds (increasing $|\tau|$ or
+$\xi$) classifies more features as strong signals, reducing
+specificity but increasing sensitivity to moderate contributors.
+Tightening thresholds increases specificity but may exclude features
+with genuine but variable influence. In the healthcare instantiation,
+varying $\xi$ by $\pm 20\%$ shifted 2--3 features between the moderate
+and strong categories without affecting the classification of clearly
+strong (e.g., \textit{Length of Stay}) or clearly weak (e.g.,
+\textit{Gender}) features.
+
+\subsubsection{SHAP Density Plots: A Dual-Purpose Visualization}
+
+SHAP density plots visualize the distribution of feature attributions
+across a set of instances using kernel density estimation
+\citep{silverman1986}. Unlike global bar plots, which display average
+importance, or force plots, which illustrate individual predictions,
+density plots show the entire distribution of SHAP values for a given
+feature, exposing patterns such as skewness, variance, and modality.
+These help users evaluate how consistently a model uses a feature, and
+whether that usage varies across contexts or subgroups \citep{cunha2024}.
+
+SHAP density plots support both global and detailed knowledge. When
+used to visualize attribution distributions across all samples, they
+support global interpretations, highlighting signal stability, fairness,
+or variability across the dataset \citep{lundberg2020}. When focused on
+specific feature values or institutional subgroups, they support
+detailed knowledge by showing localized behaviors, subgroup biases, or
+domain-specific effects \citep{duckworth2021}.
+
+\subsubsection{Density Plot Comparisons}
+
+While density plots of SHAP attributions provide global knowledge
+\citep{lundberg2020}, they often fail to show how a feature's influence
+varies across organizational units, subgroups, or contexts. A feature
+may appear globally important but behave inconsistently within specific
+situations, potentially indicating unintended bias, context-specific
+dynamics, or operational heterogeneity. These subtleties are often
+missed in summary statistics or bar plots of mean SHAP values.
+
+To address this limitation, SHAP density plot comparisons visualize
+the distribution of SHAP values for a selected feature between one
+entity (e.g., organization) and all others. Typically constructed using
+kernel density estimation \citep{silverman1986}, these plots reveal how
+model reliance on a feature differs between, for example, an individual
+organization and all other institutions in an industry. This enables
+analysts to assess whether a feature contributes more or less strongly
+in one group than another, whether variance differs significantly, or
+whether multimodal distributions indicate latent subpopulations.
+
+These comparative visualizations illustrate latent disparities in model
+behavior and highlight instances where the same feature can play vastly
+different roles, depending on the organizational context. By surfacing
+these differences, SHAP density plot comparisons provide transparency
+into how models operationalize feature relevance \citep{kaur2020,
+mohar2020}. Density plots enable analysts to identify inconsistencies,
+flag fairness issues, and assess generalizability. Moreover, density
+plot comparisons help determine whether the model exhibits robustness
+and equity by verifying that feature influences are stable, or
+meaningfully variable, across subgroups \citep{abdul2018,
+doshivelez2017}.
+
+Overall, SHAP density plots help close representational gaps by
+providing a transparent and interpretable visualization of how features
+influence predictions.
+
+\subsection{Detailed Knowledge}
+
+While global knowledge provides abstractions about model behavior across
+an entire system, detailed knowledge enables users to understand how
+model predictions emerge in specific instances. This engages users to
+interpret ML model outputs at the level of individual samples and
+feature values, facilitating cognitive alignment, trust, and
+diagnostic reasoning \citep{doshivelez2017, ribeiro2016}. The detailed
+knowledge progresses from instance-specific attribution (via SHAP radar
+plots) to contextualized comparison of attribution patterns (via density
+plots).
+
+\subsubsection{Radar Plots Plus Ground Truth Data}
+
+Building on SHAP visualizations, the DA Method uses radar plots to
+visually summarize the direction and magnitude of feature contributions
+for individual predictions, providing an interpretable representation of
+how the model reasons in a specific case \citep{lundberg2017}. Radar
+plots provide a compact polar visualization. Attributions of individual
+cases are inherently non-contextualized, reflecting the internal logic
+of a model without direct reference to domain-specific knowledge
+\citep{lipton2018}. Effective interpretation requires
+contextualization, which occurs when attribution values are explicitly
+compared to empirical domain data, allowing users to verify the model's
+reasoning against known or expected outcomes \citep{normanGR1988}.
+Alignment between SHAP attributions and outcome-level ground truth
+builds trust and reinforces interpretability \citep{doshivelez2017}. In
+parallel, alignment with prior mental models or domain expectations can
+also promote confidence, even without external data \citep{bartlett1995}.
+These two modes of alignment (schema-based and empirical), support
+cognitive efforts, reduce representational gaps, and enable integration
+of AI insights into decision processes \citep{kahneman2011, lipton2018}.
+Radar plots are also diagnostic tools. If the most influential features
+differ from what a user expects, or if an unexpected feature dominates
+the prediction, further investigation may be needed. Conversely, when
+the feature attributions are consistent with domain understanding, they
+strengthen cognitive alignment and reinforce trust. By helping users
+validate or challenge the model's logic at the level of individual
+predictions, SHAP radar plots play a direct role in closing
+representational gaps.
+
+\subsubsection{Density Plots for Contextualized Attribution Comparison}
+
+To complement single-instance interpretation, SHAP density plots enable
+users to assess how the attribution of a specific feature (or feature
+value) varies across subgroups or contexts. These plots capture patterns
+such as skewness, multimodality, and divergence that may be masked in
+global averages \citep{mohar2020, silverman1986}. Two types of
+comparison are particularly relevant. First, cross-subgroup density
+plots enable users to assess how a feature behaves in different
+populations or organizational units. Second, disaggregated density plots
+focus on a single feature value and examine how its contribution varies
+across the dataset, helping reveal interaction effects or domain-specific
+deviations. These visualizations align with established cognitive
+theories. When model outputs deviate from prior expectations, users
+assess whether the deviation reflects meaningful variability or model
+error \citep{griffiths2006}. This deepens understanding of how input
+features function under different conditions and enables critical
+assessment of a model's generalizability and robustness. When
+attribution patterns are stable and interpretable, representational gaps
+narrow. When discrepancies arise, density plots support model
+interrogation to lead to informed decision-making.
+
+\subsection{Desiderata: Closing Representational Gaps by Confidence and Effectiveness}
+
+Confidence and effectiveness are desiderata that moderate the
+representational gap closure. When detailed knowledge is expressed
+through SHAP radar plots and density plots, and attribution patterns
+align with prior knowledge or ground truth, users are more likely to
+trust the ML model's reasoning, supporting their effective integration
+into the decision-making processes.
+
+Density plots allow users to compare feature behavior across one
+organization versus the entire dataset. This helps reveal whether
+certain features behave differently for an organization compared to the
+norm. This process is consistent with Bayesian learning models
+\citep{griffiths2006}, where prior experiences (or data distributions)
+shape probabilistic estimates. When attribution distributions diverge
+from expected norms, they prompt closer inspection. When they align with
+expectations, they reinforce users' mental models. Radar plots provide
+interpretable insights into how specific inputs influence individual
+predictions, which support decision-making and promote a sense of
+efficacy. Table~\ref{tab:usecases} shows how SHAP visualizations
+support alignment, highlighting the connection between explanation forms
+and desiderata, as needed to close representational gaps.
+
+\begin{table}[H]
+\caption{Global versus detailed knowledge: Use cases and desiderata}
+\label{tab:usecases}
+\scriptsize
+\setlength{\tabcolsep}{4pt}
+\begin{tabularx}{\textwidth}{
+  >{\raggedright\arraybackslash}p{1cm}
+  >{\raggedright\arraybackslash}p{2.4cm}
+  >{\raggedright\arraybackslash}p{1.5cm}
+  >{\raggedright\arraybackslash}X
+  >{\raggedright\arraybackslash}p{2.4cm}
+  >{\raggedright\arraybackslash}p{1.5cm}
+}
+\toprule
+\textbf{Level} & \textbf{Perspective} & \textbf{DA Tool} & \textbf{Cognitive Alignment} & \textbf{Use Case} & \textbf{Desid.} \\
+\midrule
+\multirow{3}{*}{\textbf{Global}}
+  & All features across all organizations
+  & Firework Plots
+  & Feature Integration Theory \citep{treisman1980}; Signal Detection Theory \citep{green1966}
+  & Identify strong predictors, filter noise
+  & Confidence \\
+\addlinespace
+  & One org.\ vs.\ all
+  & Density Plots
+  & Bayesian Learning \citep{griffiths2006}
+  & Detect org.\ biases or deviations
+  & Confidence \\
+\addlinespace
+  & All features for all organizations
+  & Divergence Table
+  & Feature Integration Theory \citep{treisman1980}; Signal Detection \citep{green1966}
+  & Assessment of ML model minimalism
+  & Confidence / effectiveness \\
+\midrule
+\multirow{2}{*}{\textbf{Detailed}}
+  & One feature value (e.g., procedure code)
+  & Density Plots
+  & Bayesian Inference \citep{griffiths2006}; Reference Points \citep{tversky1974}
+  & Evaluate institution-specific variations
+  & Confidence \\
+\addlinespace
+  & Individual sample vs.\ ground truth
+  & Radar Plots
+  & Bayesian Cognition \citep{griffiths2006}
+  & Validate predictions, refine insights
+  & Confidence / effectiveness \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+These levels of knowledge ensure ML systems offer actionable insights
+that scale from broad overviews to detailed, case-specific
+interpretations. Decision-makers gain context-specific insights enabling
+a nuanced understanding of how features influence predictions across
+organizations.
+
+\subsection{Comparative Positioning}
+
+To clarify the DA Method's contribution relative to existing XAI
+visualization approaches, Table~\ref{tab:comparison} compares the
+method against standard SHAP outputs and representative XAI dashboard
+approaches from the literature.
+
+\begin{table}[H]
+\caption{Comparative positioning of the DA Method against prior XAI approaches}
+\label{tab:comparison}
+\footnotesize
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{2.5cm} >{\raggedright\arraybackslash}X >{\raggedright\arraybackslash}X >{\raggedright\arraybackslash}X}
+\toprule
+\textbf{Dimension} & \textbf{Standard SHAP Outputs} & \textbf{XAI Dashboards} \newline (e.g., \citealt{hohman2018}) & \textbf{DA Method} \\
+\midrule
+Knowledge levels & Global (summary plot) or local (force plot); no structured integration & Primarily global; local views available but not theoretically linked to global & Explicitly integrates global and detailed knowledge through a defined procedural sequence \\
+\addlinespace
+Cognitive theory grounding & None; visualizations are data-driven without cognitive design rationale & Varies; some use perceptual principles but rarely derive design from theory & Each visualization is mapped to a cognitive theory via explicit design propositions (Table~\ref{tab:designprops}) \\
+\addlinespace
+Desiderata targeting & No explicit connection to user desiderata & Usability-focused but desiderata not formalized & Targets confidence and effectiveness as measurable desiderata linked to representational gap reduction \\
+\addlinespace
+Signal classification & No threshold or classification scheme; users must interpret raw magnitudes & Feature importance rankings without signal/noise discrimination & $\kappa$ log-normalization with divergence thresholds classifies features into strong/moderate/weak signals \\
+\addlinespace
+Method specification & Tool-level documentation; no prescribed analytical workflow & Dashboard-specific; not generalizable as a reproducible method & Step-by-step procedural specification with decision criteria for gap closure assessment \\
+\addlinespace
+Subgroup comparison & Dependence plots for single features; no cross-entity comparison & Limited; some support filtering by subgroup & Density plot comparisons explicitly designed for cross-entity and cross-subgroup analysis \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+The DA Method's primary differentiation lies in three areas: (1)~the
+explicit integration of global and detailed knowledge through a
+procedural method, (2)~theory-derived design propositions linking
+cognitive science to visualization choices, and (3)~the $\kappa$
+normalization with divergence thresholds, which provides a structured
+signal classification absent from standard SHAP outputs. The method does
+not claim superiority on all dimensions; standard SHAP tools offer
+greater flexibility for exploratory analysis, and existing dashboards may
+provide richer interactive features. The DA Method's contribution is in
+structuring the interpretive process to systematically address
+representational gaps.
+
+% =========================================================================
+\section{ARTIFACT INSTANTIATION}
+
+The Desiderata Alignment Method was instantiated for evaluation in a
+naturalistic environment \citep{venable2016}. Our knowledge claim that
+the DA Method is effective, as a criterion claim, can be made via
+instantiation \citep{larsen2025}. In general, an abstract artifact, such
+as a method, can be instantiated and shown to be impactful. We
+implemented the method by designing an ML Model cockpit as a decision
+support interface that integrates the tools described above. The
+cockpit, as illustrated in Figure~\ref{fig:cockpit}, operationalizes
+the desiderata of confidence and effectiveness by aligning model
+behavior with human cognitive processes. The instantiation is a
+healthcare application for developing an information system that
+predicts a patient's hospital stay costs. The intended user is a
+healthcare administrative decision maker. The cockpit combines global
+model explainability with local explanation tools. The focus is on how
+they are applied in context to bridge representational gaps.
+
+\begin{figure}[H]
+  \centering
+  % \includegraphics[width=0.95\textwidth]{figures/image6}
+  \fbox{\parbox{0.95\textwidth}{\centering [Figure 6: Sample Cockpit]}}
+  \caption{Sample Cockpit}
+  \label{fig:cockpit}
+\end{figure}
+
+\subsection{Dataset and Model Configuration}
+
+The dataset used to instantiate the DA Method is the New York State
+Hospital Inpatient Discharges dataset\footnote{Available from NY State:
+\url{https://health.data.ny.gov/dataset/Hospital-Inpatient-Discharges-SPARCS-De-Identified/22g3-z7e7/about_data}},
+which provides patient-level detail on characteristics, diagnoses,
+treatments, services, and charges. It is de-identified and publicly
+available. Table~\ref{tab:dataset} summarizes the dataset.
+
+\begin{table}[H]
+\caption{Data for New York State Hospital Inpatient Discharges}
+\label{tab:dataset}
+\small
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{2.5cm}X}
+\toprule
+\textbf{Type of data} & \textbf{Source} \\
+\midrule
+Raw dataset & Statewide Planning and Research Cooperative System (SPARCS) \\
+\addlinespace
+Data Type & Patient-level data, meaning each record represents a single hospital discharge \\
+\addlinespace
+Data Content & Patient characteristics, diagnoses, treatments, services, charges \\
+\addlinespace
+Features & 34; categorical and numerical features. Several features deleted: `Discharge Year' (constant); `Birth Weight' and `Abortion Edit Indicator' (ethical); total charges (strongly overlaps with `total\_costs' (leaky feature)). Feature values inversely ranked according to median total costs; the higher the rank, the higher the total costs. \\
+\addlinespace
+Sample size & 2.34 million \\
+\addlinespace
+De-identification & Does not contain Protected Health Information (PHI) \\
+\addlinespace
+Purpose & Research, planning, and quality improvement in healthcare \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+The ranked dataset was used to train a gradient boosting model
+\citep{friedman2001}. To demonstrate robustness, we used well-known and
+generally effective ML techniques for tabular data \citep{ghavami2019},
+specifically, Python, and open source libraries, sci-kit learn and
+h2o.ai (\url{https://docs.h2o.ai/h2o_autodoc/latest-stable/userguide/scikit_autodoc_intro.html}).
+Building ML models involves comparing the performance of different
+models while considering different algorithms and hyperparameter tuning
+\citep{tuggener2019}. R\textsuperscript{2} is a standard way to assess
+an ML model's estimation accuracy. The results of a grid search of
+models and parameters is given in Table~\ref{tab:modelparam}.
+
+\begin{table}[H]
+\caption{Signals and parameters: Ranked dataset}
+\label{tab:modelparam}
+\begin{tabularx}{\textwidth}{XX}
+\toprule
+\textbf{Model Training Parameters} & \textbf{Summary Statistics} \\
+\midrule
+\begin{minipage}[t]{\linewidth}
+\textit{Model Parameters}
+\begin{itemize}[noitemsep,topsep=2pt]
+  \item ntrees: 700
+  \item max\_depth: 12
+  \item learn\_rate: 0.02
+\end{itemize}
+\textit{Performance Metric}
+\begin{itemize}[noitemsep,topsep=2pt]
+  \item R\textsuperscript{2} Value on Test Dataset: 0.88
+  \item RMSE: 16{,}190.23
+  \item MSE: 262{,}123{,}390.77
+  \item MAE: 3{,}554.45
+\end{itemize}
+\end{minipage}
+&
+\begin{minipage}[t]{\linewidth}
+\begin{itemize}[noitemsep,topsep=2pt]
+  \item Total number of features: 22
+  \item Total number of categories: 2{,}430
+  \item Average number of categories per feature: 110.45
+  \item Total rows in dataset: 50{,}619{,}677
+  \item Average count per category: 20{,}831.14
+  \item Median count per category: 4{,}097.00
+\end{itemize}
+\end{minipage} \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+The gradient boosting model achieved a strong predictive performance,
+with an R\textsuperscript{2} of 0.88 and moderate error rates (RMSE:
+16,190.23 USD; MAE: 3,554.45 USD). The target variable, total hospital
+costs, exhibited a heavily right-skewed distribution
+(Figure~\ref{fig:costdist}), which initially motivated log
+transformation. Although this transformation reduced RMSE and MAE, it
+substantially reduced R\textsuperscript{2} to 0.55. Therefore, Total
+Costs was not transformed.
+
+\begin{figure}[H]
+  \centering
+  % \includegraphics[width=0.55\textwidth]{figures/image7}
+  \fbox{\parbox{0.55\textwidth}{\centering [Figure 7: Distribution of Total Costs]}}
+  \caption{Distribution of Total Costs}
+  \label{fig:costdist}
+\end{figure}
+
+To improve model robustness and enhance the reliability of SHAP values,
+categorical features were converted into smoothed ordinal ranks
+\citep{miccibarreca2001}. This transformation replaced raw category
+labels with values that reflect their relationship to total costs,
+reducing noise from sparsely observed categories but preserving
+cost-relevant ordering. Compared to standard ranking or untransformed
+categorical encoding, this yielded modest performance gains and improved
+SHAP consistency. Figure~\ref{fig:shapsum} gives the SHAP summary plot
+for the trained model. Key features, such as \textit{Length of Stay} and
+\textit{CCS Procedure Description}, consistently exhibit high SHAP
+attribution values, indicating their dominant influence on the model's
+predictions. These results confirm that the model provides a stable and
+interpretable basis for applying the DA Alignment Method in the
+subsequent analysis.
+
+\begin{figure}[H]
+  \centering
+  % \includegraphics[width=0.65\textwidth]{figures/image8}
+  \fbox{\parbox{0.65\textwidth}{\centering [Figure 8: SHAP Summary Plot]}}
+  \caption{SHAP Summary Plot}
+  \label{fig:shapsum}
+\end{figure}
+
+SHAP values were calculated to enable post hoc interpretability of the
+machine learning model. A correlation analysis revealed that some
+features with similar labels, such as \textit{APR DRG} (All Patient
+Refined Diagnosis-Related Group) and \textit{CCS Procedure} (Clinical
+Classifications Software grouping of procedures), exhibit strong
+attribution correlations. Others, such as \textit{APR Severity of
+Illness} (a clinical measure of patient condition) and \textit{CCS
+Diagnosis} (a grouped diagnostic category), exhibit divergence,
+indicating that similarly labeled features may behave differently in the
+model. This shows the importance of a detailed visual analysis.
+
+\subsection{Global Knowledge}
+
+Average SHAP values provide a baseline understanding of feature
+importance (Figure~\ref{fig:shapavg}). For example, APR DRG Description
+(classification of inpatient episodes based on diagnosis and severity)
+has a negative average SHAP value. Hospital County has a negligible
+average value, indicating little direct influence on the model's
+predictions. It has a relatively higher feature importance score in the
+training phase, which suggests the feature was frequently used in
+decision splits or used to reduce prediction error. Although the model
+relies on the feature structurally, it does not exert a consistent or
+interpretable influence on the predicted outcomes. Thus, average SHAP
+values can be misleading. APR DRG Code (numeric identifier for
+diagnosis), for example, displays a bimodal distribution, suggesting its
+influence on predictions varies.
+
+\begin{figure}[H]
+  \centering
+  % \includegraphics[width=0.65\textwidth]{figures/image9}
+  \fbox{\parbox{0.65\textwidth}{\centering [Figure 9: SHAP average values]}}
+  \caption{SHAP average values}
+  \label{fig:shapavg}
+\end{figure}
+
+Feature attributions derived from SHAP values indicate that Length of
+Stay (number of days a patient is hospitalized) has a consistently
+strong impact on predicted total costs, aligning with domain knowledge.
+Other features with strong and interpretable signals include CCS
+Procedure Description (categorization of medical procedures), APR
+Severity of Illness Code (clinical severity of the patient), and
+Facility Name (institutional identifier), all of which reflect expected
+cost drivers. These patterns reinforce the model's alignment with
+established operational and clinical factors familiar to
+decision-makers. Features such as Zip Code, Emergency Department
+Indicator, and Permanent Facility ID are less straightforward and may
+vary across institution or region.
+
+Decision makers can assess the model's global and instance-level
+details by interactively selecting samples, for which the ML Model
+cockpit predicts outcomes, compares them to actual ground truth data,
+and displays the differences. To evaluate the stability and reliability
+of feature attributions, the cockpit employs firework plots and an
+associated divergence table. The cockpit enables focused analysis on
+specific entities (e.g., a particular hospital), by filtering data and
+regenerating SHAP value distributions. This facility-specific view can
+be compared against others.
+
+\subsubsection{Firework Plots}
+
+Firework plots visually map how SHAP values for features distribute
+relative to user-defined significance thresholds. The firework plot in
+Figure~\ref{fig:firework10} shows how input features contribute to
+predictions, with each line representing a different feature. The
+x-axis indicates the deviation of a SHAP value from its mean; the
+y-axis is the log-transformed ratio of each attribution value to the
+feature's average contribution. This transformation ensures
+comparability across features with varying scales. Features that
+consistently contribute to predictions appear as narrow, symmetric
+curves near the center of the plot. Their low variability, indicates
+stable and reliable contributions to the model's output. Features that
+branch widely or have asymmetrical curves show greater variability and
+may have inconsistent effects, depending upon the individual cases.
+
+\begin{figure}[H]
+  \centering
+  % \includegraphics[width=0.6\textwidth]{figures/image10}
+  \fbox{\parbox{0.6\textwidth}{\centering [Figure 10: Firework plot]}}
+  \caption{Firework plot}
+  \label{fig:firework10}
+\end{figure}
+
+Vertical dashed lines mark thresholds ($\tau^-$ and $\tau^+$) beyond
+which feature contributions are more extreme, especially those with
+long, dispersed ``firework arms,'' indicate potential signal instability
+or noise. \textit{Length of Stay}, \textit{Operating Certificate Number},
+and \textit{APR DRG Description} exhibit long tails and high signal
+magnitudes, suggesting a strong, variable influence on the model's
+predictions. These features likely play a substantial role, but their
+variability may require investigation.
+
+Firework plots (Figure~\ref{fig:firework10}) highlight the features that
+carry strong, consistent signals (e.g., \textit{Length of Stay}) that
+might add noise or uncertainty (e.g., \textit{Gender}). Approximately
+three feature groups are separated. Group one is the cluster with strong
+signals that is clearly below $\xi$ for values of
+$\kappa_j(\tau^+),\ \kappa_j(\tau^-)$. The second group cuts around
+$\xi$, while the third group clearly cuts above $\xi$ which indicates
+features with weak signals close to noise. The latter group consists of
+the features: \textit{race}, \textit{gender}, and \textit{ethnicity}. By
+law, these features cannot effect healthcare treatment and, eventually,
+total costs. Therefore, decision makers can infer from this firework
+plot that the AI model does comply with regulatory requirements.
+Similarly, the first group of strong predictors of \textit{CCS Procedure
+Description}, \textit{Facility Name}, \textit{Length of Stay}, and
+\textit{APR Severity of Illness Code}, is consistent with prior
+knowledge of healthcare decision makers \citep{saraswat2022,
+wysocki2023}. The second group requires detailed analysis. Features such
+as \textit{Gender}, \textit{Permanent Facility Id}, or \textit{Emergency
+Department Indicator} remain tightly clustered around the center,
+reflecting a limited, consistent impact on the model outcome. These may
+be considered less influential across the dataset, but still potentially
+important in isolated cases. Overall, the firework plot provides an
+intuitive, yet detailed, visual summary of \textit{feature signal
+strength}, allowing analysts and decision-makers to identify which
+features drive model behavior most strongly, which ones contribute
+consistently, and where potential noise or bias might exist. When such
+noise-sensitive features are removed (e.g., Race, Gender, and Ethnicity)
+from the ML model, minor gains in accuracy are observed (0.1\%).
+The visual inferences are designed to support the desiderata of
+confidence and trust. The DA method used in firework plots further
+enhances trust by quantifying signal strength and providing interpretable
+metrics, such as $\kappa_j(\tau^+)$ and $\kappa_j(\tau^-)$.
+
+When firework plots indicate that strong features consistently drive
+outcomes, such as total cost, these predictors become prime candidates
+for organizational analysis and strategic intervention. For example,
+\textit{CCS Procedure Description} and \textit{APR Severity of Illness
+Code} may serve as starting points for investigating cost drivers,
+benchmarking institutional performance, or guiding policy design.
+Features that hover around the divergence threshold --- such as
+\textit{Payment Typology 2} or \textit{APR Medical Surgical Description}
+--- require closer, context-specific examination. These features are
+neither clearly noise nor consistently strong signals.
+
+\subsubsection{Divergence Tables}
+
+Divergence tables categorize features based on their calculated
+``DivPos'' and ``DivNeg'' values, which measure signal strength and
+consistency. Signal strength categories are: strong ($\leq$0.75),
+moderate (0.75 $>$ x $\leq$1.25), and weak ($>$1.25). As shown in
+Table~10, features such as \textit{Length of Stay} demonstrate strong
+signals (low divergence), whereas features such as \textit{Gender}
+exhibit weak signals (high divergence), providing an internal benchmark
+against defined criteria for feature reliability. By introducing these
+signal thresholds, the divergence table supports a more structured
+comparison of feature behavior.
+
+\begin{figure}[H]
+  \centering
+  % \includegraphics[width=0.5\textwidth]{figures/image11}
+  \fbox{\parbox{0.5\textwidth}{\centering [Table 10 / Figure: Divergence table]}}
+  \caption*{Table 10. Divergence table}
+  \label{fig:divtable}
+\end{figure}
+
+The strong signal cluster includes several key features identified
+through firework plots, such as \textit{Length of Stay}, \textit{CCS
+Procedure Description}, \textit{Facility Name}, and \textit{APR Severity
+of Illness Code}. The divergence table reveals that the group of strong
+predictors extends further. Additional features, including
+\textit{Operating Certificate Number}, \textit{APR Risk of Mortality},
+\textit{APR MDC Code}, \textit{Age Group}, \textit{APR Medical Surgical
+Description}, \textit{APR DRG Code}, \textit{Hospital County},
+\textit{Emergency Department Indicator}, and \textit{Zip Code}, all fall
+within the strong signal threshold and low divergence. This
+quantitatively confirms their reliable contribution to the model. Many
+of these features are statistically relevant and align with domain
+knowledge in healthcare because they are significant cost drivers or
+clinical risk indicators \citep[e.g.,][]{jain2024}. Their strong
+performance in the divergence table affirms the model's consistency,
+enhancing the desideratum of confidence. Features with moderate or weak
+signals, including \textit{Race}, \textit{Gender}, and
+\textit{Ethnicity}, which show high divergence and minimal predictive
+contribution. From an ethical and regulatory standpoint, the weak signal
+classification of these features supports fairness and compliance
+because they should not influence outcomes.
+
+\subsubsection{SHAP Density Plot Overview}
+
+SHAP density plots were used to examine how the influence of selected
+features varied across the dataset. These visualizations display the
+distribution of SHAP values for each feature, enabling the
+identification of whether a feature consistently exerts a stable
+influence across instances or whether it exhibits variability, suggesting
+contextual effects or subgroup differences. Figure~\ref{fig:densityCCS}
+illustrates this using CCS Procedure Description, a feature that plays a
+key role in predicting hospital stay costs. The blue line shows the SHAP
+value distribution across all hospitals. Rather than forming a single
+peak, the curve exhibits two: one near $-1{,}846$ and another near
+$+3{,}690$. This bimodal pattern suggests the feature does not exert a
+uniform influence. Instead, its predictive contribution appears to vary
+across cases, possibly reflecting contextual variation or latent
+subgroups. There are implications at the institutional level. The green
+line illustrates one hospital.
+
+\begin{figure}[H]
+  \centering
+  % \includegraphics[width=0.5\textwidth]{figures/image12}
+  \fbox{\parbox{0.5\textwidth}{\centering [Figure 11: SHAP Density Plot for CCS Procedure Description (All Hospitals)]}}
+  \caption{SHAP Density Plot for CCS Procedure Description (All Hospitals)}
+  \label{fig:densityCCS}
+\end{figure}
+
+\subsection{Detailed Knowledge: Comparing Distributions of Specific Features}
+
+The instantiation of detailed knowledge (Figure~\ref{fig:damethod})
+enables users to interpret model behavior for individual cases, features,
+or subgroups. It includes understanding why a specific prediction was
+made, how a procedure affects cost predictions in one organization versus
+another, or whether attribution patterns align with clinical
+expectations.
+
+\subsubsection{SHAP Radar Plots and Ground Truth Data}
+
+The SHAP radar plot for case 831 shows how individual features
+contribute to the model's prediction of total costs. The distance from
+the center shows the magnitude of the SHAP value, which is the extent to
+which that feature increases or decreases the predicted outcome for this
+specific case. Blue areas represent features that contribute positively,
+increasing the predicted cost; red areas show features with negative
+SHAP values, reducing the prediction. Several features have strong
+positive contributions to \textit{Total Cost}. \textit{CCS Procedure
+Description}, \textit{APR DRG Description}, \textit{APR Medical Surgical
+Description}, and \textit{Operating Certificate Number} have substantial
+positive SHAP values. The amounts range from approximately \$1,673 to
+\$5,679 USD (Figure~\ref{fig:radar831}). These features collectively
+account for a significant upward shift in prediction, suggesting the
+procedures and classifications align with complex or high-cost care.
+
+\begin{figure}[H]
+  \centering
+  % \includegraphics[width=0.48\textwidth]{figures/image13}
+  \fbox{\parbox{0.48\textwidth}{\centering [Figure 12: SHAP radar plot Case 831]}}
+  \caption{SHAP radar plot Case 831. Blue: feature with increasing effect on total costs. Red: decreasing effect.}
+  \label{fig:radar831}
+\end{figure}
+
+Figure~13 shows the original feature values for this individual case,
+allowing users to compare the SHAP-based attributions against the raw
+input data used in the model's prediction. Figure~14 shows examples of
+the data.
+
+\begin{figure}[H]
+  \centering
+  \fbox{\parbox{0.48\textwidth}{\centering [Figure 13: Important SHAP values for case 831]}}
+  \hfill
+  \fbox{\parbox{0.45\textwidth}{\centering [Figure 14: Ground truth of selected sample]}}
+  \caption{Figure 13 (left): Important SHAP values for case 831. Figure 14 (right): Ground truth of selected sample.}
+\end{figure}
+
+\textit{Length of Stay} is the most prominent feature with a strong
+negative SHAP value, contributing approximately \$8,018 to the
+prediction. A shorter length of stay significantly lowered the expected
+cost, possibly due to efficiency in treatment or early discharge relative
+to similar cases. The radar plot highlights that only a subset of the
+available features has a meaningful impact on the prediction. This
+selective feature activation demonstrates the individualized nature of
+SHAP values, as they reflect context-specific relationships between
+features and outcomes. The radar plot provides an interpretable,
+visually intuitive representation of which factors drive the model's
+prediction and in what direction, enabling decision-makers to understand
+and validate the outcome.
+
+\subsubsection{Density Plot Comparisons of Feature Values: Localizing Attribution Behavior}
+
+Density plot comparisons enable users to evaluate how a specific feature
+value influences model predictions across institutions. These
+visualizations provide detailed knowledge by highlighting whether the
+influence of a given feature is consistent or varies, providing insights
+into institutional specialization and costs. Figure~\ref{fig:kneeHSS}
+illustrates this for Knee Arthroplasty. The black curve represents the
+SHAP value distribution across all hospitals, clustering around
+\$1,100. The red curve is for the Hospital for Special Surgery (HSS). It
+is shifted to the right indicating that the model consistently assigns
+higher cost attributions to this procedure. The tight clustering of high
+values likely reflects institutional expertise, procedural complexity,
+or resource intensity for orthopedic specialization.
+
+\begin{figure}[H]
+  \centering
+  % \includegraphics[width=0.62\textwidth]{figures/image16}
+  \fbox{\parbox{0.62\textwidth}{\centering [Figure 15: SHAP attribution of value Knee arthroplasty\\Feature CCS Procedure Description (red for HSS)]}}
+  \caption{SHAP attribution of value Knee arthroplasty. Feature CCS Procedure Description (red for HSS).}
+  \label{fig:kneeHSS}
+\end{figure}
+
+A similar pattern for \textit{Spinal Fusion} is shown in
+Figure~\ref{fig:spinalHSS}. Again, the SHAP value distribution at HSS
+is shifted to the right, suggesting HSS performs the procedure in ways
+that are associated with higher predicted costs. This repeated
+divergence across multiple orthopedic procedures suggests the model is
+capturing an institution-level effect aligned with HSS's clinical
+profile.
+
+\begin{figure}[H]
+  \centering
+  % \includegraphics[width=0.62\textwidth]{figures/image17}
+  \fbox{\parbox{0.62\textwidth}{\centering [Figure 16: Density plot for spinal fusion (Red for HSS \url{https://www.hss.edu/about.asp})]}}
+  \caption{Density plot for spinal fusion. Red for HSS (\url{https://www.hss.edu/about.asp}).}
+  \label{fig:spinalHSS}
+\end{figure}
+
+From the firework plot and divergence table, \textit{CCS Procedure
+Description} is a strong feature. Comparing density plots of HSS and all
+other hospitals reveals that all medical interventions coded by CCS
+Procedure Description have a predominantly increasing effect on total
+costs. For other institutions, coded procedures have either a negative or
+less increasing impact. This pattern aligns with HSS's identity as a
+leading orthopedic hospital, with complex procedures. The broader
+implication is shown in Figure~\ref{fig:hssAll} with SHAP values for
+the entire CCS Procedure Description feature. The distribution for HSS
+peaks sharply at $+1{,}479.71$. For all hospitals it is around
+$-1{,}532.09$. This indicates that the model treats CCS Procedure
+Description as a systematically stronger cost driver at HSS than
+elsewhere, supporting the interpretation that the model is sensitive to
+institutional specialization and assigns meaning to this feature in a
+context-aware manner.
+
+\begin{figure}[H]
+  \centering
+  % \includegraphics[width=0.55\textwidth]{figures/image18}
+  \fbox{\parbox{0.55\textwidth}{\centering [Figure 17: Density plot for Hospital for Special Surgery and all other hospitals in New York State]}}
+  \caption{Density plot for Hospital for Special Surgery and all other hospitals in New York State}
+  \label{fig:hssAll}
+\end{figure}
+
+\begin{figure}[H]
+  \centering
+  % \includegraphics[width=0.95\textwidth]{figures/image19}
+  \fbox{\parbox{0.95\textwidth}{\centering [Figure 18: Feature values for Hospital for Special Surgery and all other hospitals in New York State]}}
+  \caption{Feature values for Hospital for Special Surgery and all other hospitals in New York State}
+  \label{fig:hssFeatures}
+\end{figure}
+
+Figure~\ref{fig:hssFeatures} compares the most frequent procedure values
+across the two groups. At HSS, the dominant procedures include
+arthroplasty of the knee, hip replacement, and spinal fusion, each
+appearing with high frequency and associated with positive SHAP values.
+These are high-complexity procedures that align with HSS's specialty
+profile. In contrast, the table for all other hospitals includes more
+routine or lower-cost procedures, such as cesarean section or no
+procedure, which cluster around negative or neutral SHAP values.
+
+These frequency patterns help validate the observed SHAP distributions,
+reinforcing the credibility of the attribution differences. Together,
+these comparisons provide a detailed picture of how the same feature can
+carry different predictive significance across institutions. When SHAP
+attributions align with known clinical specialization or practices,
+users are more likely to perceive the model as trustworthy and
+effective, so this alignment supports the desiderata of confidence and
+effectiveness, gap by grounding model behavior in recognizable
+institutional context.
+
+% =========================================================================
+\section{EVALUATION OF DESIDERATA ALIGNMENT METHOD}
+
+To evaluate the DA Method for reducing representational gaps, we
+conducted an empirical evaluation using focus groups. Participants were
+from a Masters in Business Analytics program, with quantitative
+training, familiarity with data analytics, and work experience. The
+assessment focused on confidence and effectiveness. The focus groups
+enabled iterative engagement and exploratory interpretation, to obtain
+insights into how participants understand visualizations and explanations
+and how they interpret, trust, and utilize model explanations. Focus
+groups are well-established in design science research to evaluate
+artifacts for utility and efficacy \citep{tremblay2010}.
+
+\textbf{Focus Group Design.} The evaluation involved four focus groups.
+Participants received a preparatory document explaining key concepts and
+the study's purpose, which was to determine whether the model's output
+aligned with domain expectations about cost drivers. Each session began
+with a training exercise introducing the DA Method's visual and
+analytical components. Participants first reviewed traditional machine
+learning outputs, such as raw SHAP values and feature importance plots,
+before engaging with the visualizations. The materials and examples were
+drawn from the instantiation described above. The participants received
+the same set of visualizations and supporting materials, which centered
+on three hospitals: Memorial Sloan Kettering (MSK), Mount Sinai, and the
+Hospital for Special Surgery (HSS). Participants were asked to interpret
+DA Method visualizations for each hospital and compare the patterns to
+visualizations representing all other facilities. The goal was to assess
+whether participants could identify meaningful distinctions, such as
+elevated cost drivers or procedural concentrations, and consider their
+operational or clinical significance.\footnote{Focus Group Script
+available upon request as well as the complete focus group analysis.}
+
+\textbf{Coding and Desiderata Mapping.} The focus group recordings were
+transcribed and analyzed using MAXQDA.\footnote{VERBI Software. MAXQDA
+2024 [Computer software]. Berlin, Germany: VERBI Software.
+\url{https://www.maxqda.com}} The themes were derived inductively from
+participants' language during initial review of the transcripts and
+iteratively refined into a five-code scheme: pattern recognition, trust,
+job effectiveness, clinical intuition alignment, and visualization
+limitations. These codes captured diverse forms of interpretive
+engagement with the DA Method. Two coders independently applied the
+coding template to all transcripts. Discrepancies were reconciled
+through discussion, and intercoder reliability assessed using Cohen's
+kappa. The kappa values ranged from 0.80 to 0.91 across all four
+groups, with an overall kappa of 0.87, indicating substantial agreement
+\citep{landis1977}. The emergent themes were grouped under the two focal
+desiderata: confidence and effectiveness. Themes related to trust and
+visual limitations reflected confidence; those involving pattern
+recognition, job performance, and clinical intuition aligned with
+effectiveness. The most frequently mentioned theme was clinical intuition
+alignment, followed by visual interpretation challenges, pattern
+recognition, expressions of trust, and job effectiveness. These themes
+emerged from 300 coded excerpts. Table~\ref{tab:quotes} provides
+representative quotes.
+
+\begin{table}[H]
+\caption{Participant Quotes Supporting Desiderata Alignment}
+\label{tab:quotes}
+\begin{tabularx}{\textwidth}{llX}
+\toprule
+\textbf{Theme} & \textbf{Desideratum} & \textbf{Representative Quote} \\
+\midrule
+Trust & Confidence & \textit{``Before we can visualize, we already have an idea\ldots the interpretation actually matches what happens in the real world.''} (P13-FG4) \\
+\addlinespace
+Visual Interpretation Challenge & Confidence (barrier) & \textit{``I found this graphic hard to read. It took me a few passes to understand what the lines meant.''} (P9-FG2) \\
+\addlinespace
+Pattern Recognition & Effectiveness & \textit{``That orthopedic procedure is clearly a cost driver here\ldots it would be worth investigating further.''} (P8-FG2) \\
+\addlinespace
+Job Performance & Effectiveness & \textit{``From a consultant perspective, this is exactly the kind of visualization we'd use to benchmark performance.''} (P5-FG1) \\
+\addlinespace
+Clinical Intuition Alignment & Both & \textit{``I work in orthopedics\ldots and these results are pretty much what I'd expect.''} (P12-FG4) \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\textbf{Confidence.} Participants expressed confidence when model outputs
+aligned with their expectations or confirmed existing knowledge.
+Participants also described how outliers or anomalous patterns in the
+visualization supported trust by making it easier to detect errors or
+unusual behavior.
+
+\textbf{Effectiveness.} Participants demonstrated the ability to extract
+operational and domain insights from the visualizations, indicating that
+the DA Method was effective in supporting decision-making. Participants
+also interpreted model outputs as grounded in reality. The alignment
+between model logic and domain knowledge, particularly when SHAP
+distributions highlighted institutional specialization, was important
+for the participants' ability to interpret and act on the results. The
+findings provide strong evidence that the DA Method supports the two
+focal desiderata.
+
+% =========================================================================
+\section{DISCUSSION}
+
+This research developed a Desiderata Alignment Method to increase
+understanding and confidence in ML models by recognizing representational
+gaps and proposing a method to address them. The method provides a
+structured approach to bridging the representational gap by organizing
+explanations in forms that reflect both domain expectations and
+data-driven reasoning. The method combines ML models with meaningful,
+interpretive visuals to satisfy user desiderata. The evaluation shows
+that these representations increase the user desiderata of confidence
+and effectiveness, even in a complex domain, where interpretability and
+accountability are critical.
+
+This research contributes to explainable AI by introducing a method for
+aligning ML learning model outputs with human understanding through
+feature-level alignment. It also contributes to design science by
+introducing a method artifact and demonstrating its use in a real-world
+context, since method artifacts are rarer than other types of artifacts
+\citep{arnott2008, march1995}. The DA Method shows how abstract goals,
+such as interpretability, can be turned into measurable criteria, and
+how cognitive alignment can be systematically built into artifact logic
+(rather post hoc). It enforces visual explanation as a mechanism of
+alignment. When feature attributions are expressed in meaningful and
+context-relevant terms (e.g., cost), the model's abstraction is reduced,
+and the output becomes more actionable. This makes visual explanation
+important for cognitive and operational alignment and could influence
+future domains where the representational gap is a barrier to adoption
+and trust.
+
+The research is limited in several respects that should guide future
+work.
+
+\textbf{Boundary conditions.} The DA Method is designed for tabular data
+with SHAP-based feature attributions. Its effectiveness may diminish in
+settings with very high-cardinality features where SHAP values become
+unstable, or with non-tabular data (images, text, time series) where
+feature attribution has a fundamentally different character.
+Additionally, the method relies on SHAP; alternative attribution methods
+such as LIME \citep{ribeiro2016} or integrated gradients produce
+different value distributions and would require recalibration of the
+$\kappa$ normalization and divergence thresholds.
+
+\textbf{Generalizability.} The DA Method has been instantiated only in a
+healthcare cost-prediction context. While the procedural specification is
+designed to be domain-portable, several elements are domain-specific: the
+threshold calibration values, the signal strength classifications, and
+the ground truth data used for radar plot validation. Applications to
+fields such as education, finance, or criminal justice may reveal
+different types of detailed and global knowledge, requiring further
+validation and adaptation of the method's parameters and visualizations.
+
+\textbf{Fairness and proxy discrimination.} The analysis shows that
+Race, Gender, and Ethnicity exhibit weak direct SHAP signals, suggesting
+limited direct influence on cost predictions. However, this finding does
+not rule out proxy discrimination through correlated features. Features
+such as Zip Code and Hospital County may encode demographic information
+indirectly, and weak direct attribution for protected attributes is
+insufficient to establish algorithmic fairness. A full fairness analysis
+examining proxy effects, intersectional disparities, and equalized odds
+is beyond the scope of this paper but represents an important direction
+for future work.
+
+\textbf{Desiderata scope.} This research focuses on confidence and
+effectiveness as primary desiderata. Other desiderata from
+Table~\ref{tab:desiderata}, particularly fairness, accountability, and
+safety, are equally important in high-stakes domains such as healthcare
+and warrant dedicated investigation in future research.
+
+% =========================================================================
+\section{CONCLUSION}
+
+This research has proposed a Desiderata Alignment Method to close the
+representation gaps that occur when users do not understand the output
+from machine learning models and how it aligns with their understanding.
+The method relies on two desiderata: confidence and effectiveness. It
+incorporates both global and local knowledge to correspond to the types
+of knowledge a user might seek, with outputs represented in firework
+plots. The method was developed using a design science approach,
+instantiated to a publicly available dataset, and assessed empirically.
+
+\vspace{0.5em}
+\noindent\textbf{Conflict of interest.} There is no conflict of interest.
+
+\noindent\textbf{Funding.} No funding was received.
+
+\noindent\textbf{Author contributions: CRediT.} All authors contributed to
+conceptualization, investigation, visualization, methodology and writing.
+
+% =========================================================================
+\section*{References}
+\addcontentsline{toc}{section}{References}
+
+\begin{thebibliography}{99}
+
+\bibitem[Abdul et al.(2018)]{abdul2018}
+Abdul, A., Vermeulen, J., Wang, D., Lim, B. Y., \& Kankanhalli, M. (2018).
+Trends and trajectories for explainable, accountable and intelligible systems: An HCI research agenda.
+\textit{Proceedings of the 2018 CHI Conference on Human Factors in Computing Systems}.
+
+\bibitem[Arnott \& Pervan(2008)]{arnott2008}
+Arnott, D., \& Pervan, G. (2008).
+Eight key issues for the decision support systems discipline.
+\textit{Decision Support Systems}, \textit{44}(3), 657--672.
+
+\bibitem[Arrieta et al.(2020)]{arrieta2020}
+Arrieta, A. B., D\'{\i}az-Rodr\'{\i}guez, N., Del Ser, J., Bennetot, A., Tabik, S., Barbado, A., \ldots{} Benjamins, R. (2020).
+Explainable Artificial Intelligence (XAI): Concepts, taxonomies, opportunities and challenges toward responsible AI.
+\textit{Information Fusion}, \textit{58}, 82--115.
+
+\bibitem[Bartlett(1995)]{bartlett1995}
+Bartlett, F. C. (1995).
+\textit{Remembering: A Study in Experimental and Social Psychology}.
+Cambridge University Press.
+
+\bibitem[Bauer et al.(2023)]{bauer2023}
+Bauer, K., von Zahn, M., \& Hinz, O. (2023).
+Expl(AI)ned: The impact of explainable artificial intelligence on users' information processing.
+\textit{Information Systems Research}, \textit{34}(4), 1582--1602.
+
+\bibitem[Bilodeau et al.(2024)]{bilodeau2024}
+Bilodeau, A., Michaud-Gagnon, A., Chabbert, J., Turcotte, B., Heine, J., Durand, A., \& Lavoie-Cardinal, F. (2024).
+Development of AI-assisted microscopy frameworks through realistic simulation with pySTED.
+\textit{Nature Machine Intelligence}, \textit{6}(10), 1197--1215.
+
+\bibitem[Cronin \& Weingart(2007)]{cronin2007}
+Cronin, M. A., \& Weingart, L. R. (2007).
+Representational gaps, information processing, and conflict in functionally diverse teams.
+\textit{Academy of Management Review}, \textit{32}(3), 761--773.
+
+\bibitem[Cronin \& Weingart(2019)]{cronin2019}
+Cronin, M. A., \& Weingart, L. R. (2019).
+Conflict across representational gaps: Threats to and opportunities for improved communication.
+\textit{Proceedings of the National Academy of Sciences}, \textit{116}(16), 7642--7649.
+
+\bibitem[Cunha \& Barbosa(2024)]{cunha2024}
+Cunha, B. M., \& Barbosa, S. D. J. (2024).
+Evaluating the effectiveness of visual representations of SHAP Values: Toward Explainable Artificial Intelligence.
+\textit{Simp\'{o}sio Brasileiro Sobre Fatores Humanos em Sistemas Computacionais}.
+
+\bibitem[Doshi-Velez \& Kim(2017)]{doshivelez2017}
+Doshi-Velez, F., \& Kim, B. (2017).
+Towards a rigorous science of interpretable machine learning.
+\textit{arXiv:1702.08608}.
+
+\bibitem[Duckworth et al.(2021)]{duckworth2021}
+Duckworth, C., Chmiel, F. P., Burns, D. K., Zlatev, Z. D., White, N. M., Daniels, T. W., \ldots{} Boniface, M. J. (2021).
+Using explainable machine learning to characterise data drift and detect emergent health risks for emergency department admissions during COVID-19.
+\textit{Scientific Reports}, \textit{11}(1), 23017.
+
+\bibitem[Ehsan et al.(2024)]{ehsan2024}
+Ehsan, U., Passi, S., Liao, Q. V., Chan, L., Lee, I.-H., Muller, M., \& Riedl, M. O. (2024).
+The who in XAI: How AI background shapes perceptions of AI explanations.
+\textit{Proceedings of the 2024 CHI Conference on Human Factors in Computing Systems}.
+
+\bibitem[Friedman(2001)]{friedman2001}
+Friedman, J. H. (2001).
+Greedy function approximation: A gradient boosting machine.
+\textit{Annals of Statistics}, 1189--1232.
+
+\bibitem[Ghassemi et al.(2021)]{ghassemi2021}
+Ghassemi, M., Oakden-Rayner, L., \& Beam, A. L. (2021).
+The false hope of current approaches to explainable artificial intelligence in health care.
+\textit{The Lancet Digital Health}, \textit{3}(11), e745--e750.
+
+\bibitem[Ghavami(2019)]{ghavami2019}
+Ghavami, P. (2019).
+\textit{Big Data Analytics Methods: Analytics Techniques in Data Mining, Deep Learning and Natural Language Processing}.
+Walter de Gruyter GmbH \& Co KG.
+
+\bibitem[Giere(2004)]{giere2004}
+Giere, R. N. (2004).
+How models are used to represent reality.
+\textit{Philosophy of Science}, \textit{71}(5), 742--752.
+
+\bibitem[Green \& Swets(1966)]{green1966}
+Green, D. M., \& Swets, J. A. (1966).
+\textit{Signal Detection Theory and Psychophysics} (Vol.~1). Wiley New York.
+
+\bibitem[Griffiths \& Tenenbaum(2006)]{griffiths2006}
+Griffiths, T., \& Tenenbaum, J. (2006).
+Optimal predictions in everyday cognition.
+\textit{Psychological Science}, \textit{17}(9), 767--773.
+
+\bibitem[Hohman et al.(2018)]{hohman2018}
+Hohman, F., Kahng, M., Pienta, R., \& Chau, D. H. (2018).
+Visual analytics in deep learning: An interrogative survey for the next frontiers.
+\textit{IEEE Transactions on Visualization and Computer Graphics}, \textit{25}(8), 2674--2693.
+
+\bibitem[Jain et al.(2024)]{jain2024}
+Jain, R., Singh, M., Rao, A. R., \& Garg, R. (2024).
+Predicting hospital length of stay using machine learning on a large open health dataset.
+\textit{BMC Health Services Research}, \textit{24}(1), 860.
+
+\bibitem[Kahneman(2011)]{kahneman2011}
+Kahneman, D. (2011).
+\textit{Thinking, Fast and Slow}. Penguin Books.
+
+\bibitem[Kaur et al.(2020)]{kaur2020}
+Kaur, H., Nori, H., Jenkins, S., Caruana, R., Wallach, H., \& Wortman Vaughan, J. (2020).
+Interpreting interpretability: Understanding data scientists' use of interpretability tools for machine learning.
+\textit{Proceedings of the 2020 CHI Conference on Human Factors in Computing Systems}.
+
+\bibitem[K\"{o}hler \& Emery(1947)]{kohler1947}
+K\"{o}hler, W., \& Emery, D. A. (1947).
+Figural after-effects in the third dimension of visual space.
+\textit{The American Journal of Psychology}, \textit{60}(2), 159--201.
+
+\bibitem[Kumar et al.(2020)]{kumar2020}
+Kumar, I. E., Venkatasubramanian, S., Scheidegger, C., \& Friedler, S. (2020).
+Problems with Shapley-value-based explanations as feature importance measures.
+\textit{International Conference on Machine Learning}.
+
+\bibitem[Landis \& Koch(1977)]{landis1977}
+Landis, J. R., \& Koch, G. G. (1977).
+An application of hierarchical kappa-type statistics in the assessment of majority agreement among multiple observers.
+\textit{Biometrics}, 363--374.
+
+\bibitem[Langer et al.(2021)]{langer2021}
+Langer, M., Oster, D., Speith, T., Hermanns, H., K\"{a}stner, L., Schmidt, E., \ldots{} Baum, K. (2021).
+What do we want from Explainable Artificial Intelligence (XAI)?---A stakeholder perspective on XAI and a conceptual model guiding interdisciplinary XAI research.
+\textit{Artificial Intelligence}, \textit{296}, 103473.
+
+\bibitem[Larsen et al.(2025)]{larsen2025}
+Larsen, K., Lukyanenko, R., Mueller, R. M., Storey, V., Parsons, J., VanderMeer, D., \& Hovorka, D. (2025).
+Validity in design science.
+\textit{MIS Quarterly}.
+
+\bibitem[Liao \& Varshney(2021)]{liao2021}
+Liao, Q. V., \& Varshney, K. R. (2021).
+Human-centered explainable AI (XAI): From algorithms to user experiences.
+\textit{arXiv:2110.10790}.
+
+\bibitem[Lindebaum et al.(2020)]{lindebaum2020}
+Lindebaum, D., Vesa, M., \& Den Hond, F. (2020).
+Insights from ``the machine stops'' to better understand rational assumptions in algorithmic decision making and its implications for organizations.
+\textit{Academy of Management Review}, \textit{45}(1), 247--263.
+
+\bibitem[Lipton(2018)]{lipton2018}
+Lipton, Z. C. (2018).
+The mythos of model interpretability: In machine learning, the concept of interpretability is both important and slippery.
+\textit{Queue}, \textit{16}(3), 31--57.
+
+\bibitem[Lundberg et al.(2020)]{lundberg2020}
+Lundberg, S. M., Erion, G., Chen, H., DeGrave, A., Prutkin, J. M., Nair, B., \ldots{} Lee, S.-I. (2020).
+From local explanations to global understanding with explainable AI for trees.
+\textit{Nature Machine Intelligence}, \textit{2}(1), 56--67.
+
+\bibitem[Lundberg \& Lee(2017)]{lundberg2017}
+Lundberg, S. M., \& Lee, S.-I. (2017).
+A unified approach to interpreting model predictions.
+\textit{Advances in Neural Information Processing Systems}, \textit{30}.
+
+\bibitem[March \& Smith(1995)]{march1995}
+March, S. T., \& Smith, G. F. (1995).
+Design and natural science research on information technology.
+\textit{Decision Support Systems}, \textit{15}(4), 251--266.
+
+\bibitem[Micci-Barreca(2001)]{miccibarreca2001}
+Micci-Barreca, D. (2001).
+A preprocessing scheme for high-cardinality categorical attributes in classification and prediction problems.
+\textit{ACM SIGKDD Explorations Newsletter}, \textit{3}(1), 27--32.
+
+\bibitem[Mitchell et al.(2019)]{mitchell2019}
+Mitchell, M., Wu, S., Zaldivar, A., Barnes, P., Vasserman, L., Hutchinson, B., \ldots{} Gebru, T. (2019).
+Model cards for model reporting.
+\textit{Proceedings of the Conference on Fairness, Accountability, and Transparency}.
+
+\bibitem[Mohar(2020)]{mohar2020}
+Mohar, C. (2020).
+\textit{Interpretable Machine Learning: A Guide for Making Black Box Models Explainable}.
+\url{christophm.github.io/interpretable-ml-book}
+
+\bibitem[Norman D.A.(1988)]{normanDA1988}
+Norman, D. A. (1988).
+\textit{The Psychology of Everyday Things}. Basic Books.
+
+\bibitem[Norman G.R.(1988)]{normanGR1988}
+Norman, G. R. (1988).
+Problem-solving skills, solving problems and problem-based learning.
+\textit{Medical Education}, \textit{22}(4).
+
+\bibitem[Peffers et al.(2007)]{peffers2007}
+Peffers, K., Tuunanen, T., Rothenberger, M. A., \& Chatterjee, S. (2007).
+A design science research methodology for information systems research.
+\textit{Journal of Management Information Systems}, \textit{24}(3), 45--77.
+
+\bibitem[Ponce-Bobadilla et al.(2024)]{poncebobadilla2024}
+Ponce-Bobadilla, A. V., Schmitt, V., Maier, C. S., Mensing, S., \& Stodtmann, S. (2024).
+Practical guide to SHAP analysis: Explaining supervised machine learning model predictions in drug development.
+\textit{Clinical and Translational Science}, \textit{17}(11), e70056.
+
+\bibitem[Ribeiro et al.(2016)]{ribeiro2016}
+Ribeiro, M. T., Singh, S., \& Guestrin, C. (2016).
+``Why should I trust you?'' Explaining the predictions of any classifier.
+\textit{Proceedings of the 22nd ACM SIGKDD}, San Francisco, California, USA.
+
+\bibitem[Saraswat et al.(2022)]{saraswat2022}
+Saraswat, D., Bhattacharya, P., Verma, A., Prasad, V. K., Tanwar, S., Sharma, G., \ldots{} Sharma, R. (2022).
+Explainable AI for healthcare 5.0: Opportunities and challenges.
+\textit{IEEE Access}, \textit{10}.
+
+\bibitem[Siegel \& White(1975)]{siegel1975}
+Siegel, A. W., \& White, S. H. (1975).
+The development of spatial representations of large-scale environments.
+\textit{Advances in Child Development and Behavior}, \textit{10}, 9--55.
+
+\bibitem[Silverman(1986)]{silverman1986}
+Silverman, B. W. (1986).
+The kernel method for univariate data. In \textit{Density Estimation for Statistics and Data Analysis} (pp.~34--74).
+
+\bibitem[Sweller(1988)]{sweller1988}
+Sweller, J. (1988).
+Cognitive load during problem solving: Effects on learning.
+\textit{Cognitive Science}, \textit{12}(2), 257--285.
+
+\bibitem[Treisman \& Gelade(1980)]{treisman1980}
+Treisman, A. M., \& Gelade, G. (1980).
+A feature-integration theory of attention.
+\textit{Cognitive Psychology}, \textit{12}(1), 97--136.
+
+\bibitem[Tremblay et al.(2010)]{tremblay2010}
+Tremblay, M. C., Hevner, A. R., \& Berndt, D. J. (2010).
+Focus groups for artifact refinement and evaluation in design research.
+\textit{Communications of the Association for Information Systems}, \textit{26}(1), 27.
+
+\bibitem[Tuggener et al.(2019)]{tuggener2019}
+Tuggener, L., Amirian, M., Rombach, K., L\"{o}rwald, S., Varlet, A., Westermann, C., \& Stadelmann, T. (2019).
+Automated machine learning in practice: State of the art and recent results.
+\textit{2019 6th Swiss Conference on Data Science (SDS)}.
+
+\bibitem[Tversky \& Kahneman(1974)]{tversky1974}
+Tversky, A., \& Kahneman, D. (1974).
+Judgment under uncertainty: Heuristics and biases.
+\textit{Science}, \textit{185}(4157), 1124--1131.
+
+\bibitem[Tversky et al.(2002)]{tversky2002}
+Tversky, B., Morrison, J. B., \& Betrancourt, M. (2002).
+Animation: Can it facilitate?
+\textit{International Journal of Human-Computer Studies}, \textit{57}(4), 247--262.
+
+\bibitem[Venable et al.(2016)]{venable2016}
+Venable, J., Pries-Heje, J., \& Baskerville, R. (2016).
+FEDS: A framework for evaluation in design science research.
+\textit{European Journal of Information Systems}, \textit{25}(1), 77--89.
+
+\bibitem[Vessey(1991)]{vessey1991}
+Vessey, I. (1991).
+Cognitive fit: A theory-based analysis of the graphs versus tables literature.
+\textit{Decision Sciences}, \textit{22}(2), 219--240.
+
+\bibitem[Wysocki et al.(2023)]{wysocki2023}
+Wysocki, O., Davies, J. K., Vigo, M., Armstrong, A. C., Landers, D., Lee, R., \& Freitas, A. (2023).
+Assessing the communication gap between AI models and healthcare professionals: Explainability, utility and trust in AI-driven clinical decision-making.
+\textit{Artificial Intelligence}, \textit{316}, 103839.
+
+\end{thebibliography}
+
+\end{document}
